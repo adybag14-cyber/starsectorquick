@@ -14,11 +14,11 @@ async function runVertexBatchPairedExperiment(page, out) {
   const report = {
     design: 'ABBABAAB',
     baseline: 'scalar transport inside revised Java bridge',
-    candidate: 'reusable Java array/direct-buffer staging with primitive native calls for 1, 2 or 4 vertices and generic direct-memory batches',
+    candidate: 'batched GL commands with the per-primitive vertex fallback',
     framesPerWindow: 240,
     warmupFrames: 24,
     measurement: 'last 240 consecutive presentation intervals at prespecified polling stop',
-    note: 'One running campaign/browser. Only vertex transport batching changes; other renderer flags and framebuffer stay fixed. Application presentation, not GPU completion or input latency. No profiler, screenshots or resource fetching inside timed windows. The disabled branch retains revised bridge branch/flush overhead; this is not a byte-identical published baseline.',
+    note: 'One running campaign/browser. The vertex switch controls both command and per-primitive batching; other renderer flags and framebuffer stay fixed. Application presentation, not GPU completion or input latency. No profiler, screenshots or resource fetching inside timed windows. The disabled branch retains revised bridge branch/flush overhead; this is not a byte-identical published baseline.',
     blocks: []
   };
   const file = path.join(out, 'vertex-batch-paired.json');
@@ -97,7 +97,7 @@ async function runVertexBatchPairedExperiment(page, out) {
         assert.ok(Number.isSafeInteger(after.counters[name]) && after.counters[name] >= before.counters[name], 'invalid final counter: ' + name);
         counters[name] = after.counters[name] - before.counters[name];
       }
-      // Specialized receivers are disjoint subsets; generic memory batches
+      // Specialized receivers are disjoint subsets; command and generic memory batches
       // account for any remainder. Native calls can precede a later glEnd.
       assert.ok(counters.singleCalls + counters.pairCalls + counters.quadCalls <= counters.batchCalls,
         'single, pair and quad calls exceed total batch calls');

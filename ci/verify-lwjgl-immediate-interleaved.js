@@ -16,8 +16,11 @@ const names=['ensureImmediateArrayCapacity','appendImmediateVertex','Java_org_lw
 const code=require('./renderer-test-helpers').vertexArraySection(src) + names.map(n=>extract(src,n)).join('\n');
 function make(enabled){
   const calls=[]; const legacy=[]; const draws=[];
-  const glCtx={ARRAY_BUFFER:0x8892,STATIC_DRAW:0x88E4,FLOAT:0x1406,NO_ERROR:0,
-    bindBuffer:(...a)=>calls.push(['bindBuffer',...a]), bufferData:(t,d,u)=>calls.push(['bufferData',t,Array.from(d),u]),
+  const glCtx={ARRAY_BUFFER:0x8892,STATIC_DRAW:0x88E4,STREAM_DRAW:0x88E0,FLOAT:0x1406,NO_ERROR:0,
+    bindBuffer:(...a)=>calls.push(['bindBuffer',...a]), bufferData:(t,d,u,offset,length)=>{
+      const bytes = typeof d === 'number' ? new Uint8Array(d) : d.subarray(offset, length ? offset+length : undefined);
+      calls.push(['bufferData',t,Array.from(bytes),u,d,offset,length]);
+    },
     vertexAttribPointer:(...a)=>calls.push(['pointer',...a]), enableVertexAttribArray:(...a)=>calls.push(['enable',...a]),
     disableVertexAttribArray:(...a)=>calls.push(['disable',...a]), vertexAttrib2f:(...a)=>calls.push(['attrib2f',...a]), getError:()=>0};
   const c=vm.createContext({
@@ -42,6 +45,8 @@ c.Java_org_lwjgl_opengl_GL11_nglVertex3f(null,1,2,3,0);
 c.Java_org_lwjgl_opengl_GL11_nglVertex3fTexCoord(null,4,5,6,0.75,1,0);
 c.Java_org_lwjgl_opengl_GL11_nglEnd(null,0);
 let uploads=x.calls.filter(a=>a[0]==='bufferData'); expect(uploads.length===1,`enabled uploads=${uploads.length}`);
+expect(uploads[0][3]===c.glCtx.STREAM_DRAW,'immediate buffer must stream');
+expect(uploads[0][4]===c.immediateModeData.interleavedBuf && uploads[0][5]===0 && uploads[0][6]===18,'original buffer and used range');
 const data=uploads[0][2], expected=[1,2,3,.1,.2,.3,.4,.25,.5,4,5,6,.1,.2,.3,.4,.75,1];
 expect(data.length===expected.length,`float length ${data.length}`); expected.forEach((v,i)=>expect(Math.abs(data[i]-v)<1e-6,`float ${i}: ${data[i]} != ${v}`));
 const ptr=x.calls.filter(a=>a[0]==='pointer'); expect(ptr.length===3,`pointer count ${ptr.length}`);
@@ -58,6 +63,10 @@ if(pointerDirtyPresent){
   expect(x.calls.filter(a=>a[0]==='pointer').length===3,'second immediate draw should reuse fixed pointer layout');
   expect(c.presentationStats.immediatePointerLayoutRefreshes===1,'pointer layout refreshed more than once without legacy dirtiness');
 }
+// WebGL2 length zero on a nonempty view would upload the whole backing store.
+c.Java_org_lwjgl_opengl_GL11_nglBegin(null,4,0);
+c.Java_org_lwjgl_opengl_GL11_nglEnd(null,0);
+expect(x.calls.filter(a=>a[0]==='bufferData').at(-1)[2].length===0,'empty primitive uploaded stale data');
 // Disabled mode must retain the exact three independent attribute uploads.
 x=make(false); x.c.Java_org_lwjgl_opengl_GL11_nglBegin(null,7,0); x.c.immediateModeData.currentColor=[.2,.4,.6,.8]; x.c.Java_org_lwjgl_opengl_GL11_nglTexCoord2f(null,.3,.7,0); x.c.Java_org_lwjgl_opengl_GL11_nglVertex3f(null,2,4,6,0); x.c.Java_org_lwjgl_opengl_GL11_nglEnd(null,0);
 expect(x.legacy.length===3,`fallback uploads=${x.legacy.length}`); expect(x.calls.filter(a=>a[0]==='bufferData').length===0,'fallback direct interleaved upload');

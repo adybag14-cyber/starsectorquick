@@ -1168,7 +1168,7 @@ ${fallback}`);
       if (typeof window.__lwjglResetPresentationTimingWindow === 'function') {
         window.__lwjglResetPresentationTimingWindow();
       }
-      return { ...(window.__lwjglPresentationStats || {}) };
+      return { ...(window.__lwjglPresentationStats || {}), commandBatch: { ...window.__lwjglCommandBatchStats } };
     });
     const started = Date.now();
     await page.keyboard.down('w');
@@ -1179,7 +1179,7 @@ ${fallback}`);
       if (typeof window.__lwjglRefreshPresentationStats === 'function') {
         window.__lwjglRefreshPresentationStats();
       }
-      return { ...(window.__lwjglPresentationStats || {}) };
+      return { ...(window.__lwjglPresentationStats || {}), commandBatch: { ...window.__lwjglCommandBatchStats } };
     });
     gameplayPerformance = {
       durationMs: Date.now() - started,
@@ -1201,6 +1201,9 @@ ${fallback}`);
       recentDroppedFrameEstimate: Number(perfAfter.recentDroppedFrameEstimate || 0),
       droppedFrameEstimateDelta: Number(perfAfter.droppedFrameEstimate || 0) - Number(perfBefore.droppedFrameEstimate || 0),
       webglDrawDelta: Number(perfAfter.webglDrawCalls || 0) - Number(perfBefore.webglDrawCalls || 0),
+      commandBatchCallsDelta: Number(perfAfter.commandBatch.calls || 0) - Number(perfBefore.commandBatch.calls || 0),
+      batchedCommandsDelta: Number(perfAfter.commandBatch.commands || 0) - Number(perfBefore.commandBatch.commands || 0),
+      commandVerticesDelta: Number(perfAfter.commandBatch.vertices || 0) - Number(perfBefore.commandBatch.vertices || 0),
       packedListVerticesDelta: Number(perfAfter.packedListVertices || 0) - Number(perfBefore.packedListVertices || 0),
       quadBatchDelta: Number(perfAfter.quadBatches || 0) - Number(perfBefore.quadBatches || 0),
       quadCountDelta: Number(perfAfter.quadQuads || 0) - Number(perfBefore.quadQuads || 0),

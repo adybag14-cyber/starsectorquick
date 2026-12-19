@@ -197,7 +197,7 @@ function fixture(initial, fault, transport = {}) {
   const initial = {
     __LWJGL_COLOR_ATTRIB_CACHE__: false, __LWJGL_EXTENDED_ATTRIB_CACHE__: true,
     __LWJGL_CAMPAIGN_PACING__: 'flush', __LWJGL_DEPTH_STATE_CACHE__: false,
-    __LWJGL_VERTEX_ARRAY_CACHE__: true, __LWJGL_VERTEX_BATCH__: true
+    __LWJGL_VERTEX_ARRAY_CACHE__: true, __LWJGL_VERTEX_BATCH__: true, __LWJGL_COMMAND_BATCH__: true
   };
   let checks = 0;
   const log = console.log;
@@ -210,7 +210,7 @@ function fixture(initial, fault, transport = {}) {
       assert.equal(report.ok, true); checks++;
       assert.equal(report.flagsRestored, true); checks++;
       assert.equal(report.baseline, 'scalar transport inside revised Java bridge'); checks++;
-      assert.equal(report.candidate, 'reusable Java array/direct-buffer staging with primitive native calls for 1, 2 or 4 vertices and generic direct-memory batches'); checks++;
+      assert.equal(report.candidate, 'batched GL commands with the per-primitive vertex fallback'); checks++;
       assert.match(report.note, /disabled branch retains revised bridge branch\/flush overhead; this is not a byte-identical published baseline/); checks++;
       assert.deepEqual(await captureExperimentFlags(f.page), saved); checks++;
       assert.equal(f.waits(), 16); checks++;

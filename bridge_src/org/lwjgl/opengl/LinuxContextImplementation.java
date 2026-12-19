@@ -24,6 +24,7 @@ final class LinuxContextImplementation implements ContextImplementation {
     }
 
     public void swapBuffers() throws LWJGLException {
+        GL11.flushCommands();
         nSwapBuffers();
     }
 
