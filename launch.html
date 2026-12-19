@@ -1025,6 +1025,7 @@
                 };
                 // Batch immediate vertices by default; explicit false retains the original transport.
                 if (typeof window.__LWJGL_VERTEX_BATCH__ !== "boolean") window.__LWJGL_VERTEX_BATCH__ = true;
+                if (typeof window.__LWJGL_VERTEX_ARRAY_CACHE__ !== "boolean") window.__LWJGL_VERTEX_ARRAY_CACHE__ = true;
                 const collectNativeStats = window.__LWJGL_COLLECT_NATIVE_STATS__ === true;
                 nativeStats.enabled = collectNativeStats;
                 window.__lwjglNativeStats = nativeStats;

@@ -23,6 +23,7 @@ const context = vm.createContext({
 });
 for (const [name] of expected) {
   context['Java_org_lwjgl_opengl_GL11_' + name] = (lib, ...args) => {
+    if (name === 'nglColor3f' || name === 'nglColor4f') assert.equal(args.pop(), true);
     assert.equal(args.pop(), 0);
     actual.push([name, ...args]);
   };

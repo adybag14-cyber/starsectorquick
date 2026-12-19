@@ -370,6 +370,9 @@ var alphaRefLocation = glCtx.getUniformLocation(program, "uAlphaRef");
 var alphaTestState = { enabled: false, func: 0x0207/*GL_ALWAYS*/, ref: 0.0 };
 var alphaTestWarnings = new Set();
 var texture2DEnabled = false;
+// A sprite may disable texturing and the next one immediately re-enable it.
+// Only the value seen at the draw boundary needs to reach the active program.
+var appliedTexture2D = false;
 var attribStateStack = [];
 var attribStateWarnings = new Set();
 function syncAlphaTestUniforms()
@@ -389,8 +392,13 @@ function selectDrawProgram()
 		pointSizeLocation = selected.pointSize;
 		texMaskLocation = selected.textureMask;
 		modelViewMatrixUniformDirty = projMatrixUniformDirty = textureMatrixUniformDirty = true;
-		glCtx.uniform1f(texMaskLocation, texture2DEnabled ? 1 : 0);
+		appliedTexture2D = null;
 		glCtx.uniform1f(pointSizeLocation, pointSizeState);
+	}
+	if(appliedTexture2D !== texture2DEnabled)
+	{
+		glCtx.uniform1f(texMaskLocation, texture2DEnabled ? 1 : 0);
+		appliedTexture2D = texture2DEnabled;
 	}
 	if(selected === alphaDraw)
 	{
@@ -405,7 +413,7 @@ function setTexture2DEnabled(enabled)
 	enabled = !!enabled;
 	if(enabled === texture2DEnabled) return;
 	texture2DEnabled = enabled;
-	glCtx.uniform1f(texMaskLocation, texture2DEnabled ? 1 : 0);
+	drawProgramDirty = true;
 }
 function getCompatEnableState(cap)
 {
@@ -488,16 +496,46 @@ var extendedAttribStats = { depthHits: 0, depthReads: 0, viewportHits: 0, viewpo
 	stencilHits: 0, stencilReads: 0, enableHits: 0, enableReads: 0 };
 if(typeof window !== "undefined") window.__lwjglExtendedAttribStats = extendedAttribStats;
 // LWJGL_DEPTH_STATE_WRITE_THROUGH_V1_BEGIN
-// A driver read of DEPTH_WRITEMASK can flush prior drawing. This independent
-// experiment mirrors only the three depth-buffer values whose writes are all
-// owned by this bridge. Real GL calls still validate each write. Unknown values
-// invalidate the mirror instead of guessing. Startup is seeded from real GL.
+// A driver read of DEPTH_WRITEMASK can flush prior drawing. Mirror only the
+// three depth values whose writes we own. Keep driver validation for writes,
+// and invalidate on unknown values so the next snapshot reads real state.
 var depthStateShadow = null;
 var depthStateStats = { driverReads: 0, hits: 0, writes: 0, restores: 0, invalidations: 0 };
 if(typeof window !== "undefined") window.__lwjglDepthStateStats = depthStateStats;
+// On an overloaded renderer, removing all synchronous queries can build a
+// queue of frames and increase jitter. Enter after 60 frames averaging at
+// least 60 FPS. Exit below 50 FPS, on a 50 ms stall or after three frames
+// over 25 ms in that window. User-visible timing resets do not affect this.
+var depthPacing = { active: false, last: 0, elapsed: 0, frames: 0, late: 0 };
 function depthStateCacheEnabled()
 {
-	return typeof window !== "undefined" && window.__LWJGL_DEPTH_STATE_CACHE__ === true;
+	if(typeof window === "undefined") return false;
+	var forced = window.__LWJGL_DEPTH_STATE_CACHE__;
+	return typeof forced === "boolean" ? forced : depthPacing.active;
+}
+function observeDepthPacing(now)
+{
+	var p = depthPacing;
+	var automatic = window.__STARSECTOR_RUNTIME_STATE__?.state === "campaign" &&
+		typeof window.__LWJGL_DEPTH_STATE_CACHE__ !== "boolean";
+	var delta = now - p.last;
+	var valid = automatic && p.last > 0 && delta > 0 && delta < 50;
+	p.last = automatic ? now : 0;
+	var enable = false;
+	if(valid)
+	{
+		p.elapsed += delta;
+		p.frames++;
+		if(delta > 25) p.late++;
+		if(p.late < 3 && p.frames < 60) return;
+		enable = p.late < 3 && p.elapsed <= (p.active ? 1200 : 1000);
+	}
+	p.frames = p.elapsed = p.late = 0;
+	if(enable !== p.active)
+	{
+		p.active = enable;
+		invalidateDepthState();
+	}
 }
 function invalidateDepthState()
 {
@@ -971,6 +1009,10 @@ var projMatrixStack = [glMatrix.mat4.create()];
 var modelViewMatrixStack = [glMatrix.mat4.create()];
 var textureMatrixStack = [glMatrix.mat4.create()];
 var curMatrixStack = modelViewMatrixStack;
+// The bridge owns each matrix until it is popped. Keep a small free list
+// shared by the three stacks and one scratch vector for synchronous transforms.
+var freeMatrices = [];
+var transformVector = glMatrix.vec3.create();
 // LWJGL_MATRIX_STACK_GUARD_V1: OpenGL matrix stacks always retain their base identity matrix.
 var matrixStackWarnings = new Set();
 function ensureCurMatrixStack()
@@ -1404,6 +1446,8 @@ function uploadDataImpl(buf, buffer, attributeLocation, size, type, stride, coun
 	setBridgeVertexArrayEnabled(attributeLocation, true);
 	return true;
 }
+// Batched immediate vertices already include color. Client-array draws that
+// need the generic attribute set it here from the current color in uploadData.
 function applyCurrentColorAttrib()
 {
 	setBridgeVertexArrayEnabled(colorLocation, false);
@@ -2450,6 +2494,7 @@ function Java_org_lwjgl_opengl_LinuxContextImplementation_nSwapBuffers()
 	presentationStats.swapCount++;
 	var swapNow = performance.now();
 	recordPresentationFrameInterval(swapNow);
+	observeDepthPacing(swapNow);
 	if(presentationReadbackDiagnostics && presentationStats.samples.length < 8 && (presentationStats.swapCount == 1 || (presentationStats.swapCount % 300) == 0))
 	{
 		try
@@ -2544,8 +2589,8 @@ function Java_org_lwjgl_opengl_GL11_nglTranslatef(lib, x, y, z, funcPtr)
 	if(curList)
 		return pushInList(curList, arguments, Java_org_lwjgl_opengl_GL11_nglTranslatef);
 	var m = getCurMatrixTop();
-	var out = glMatrix.mat4.create();
-	setCurMatrixTop(glMatrix.mat4.translate(out, m, glMatrix.vec3.fromValues(x, y, z)));
+	glMatrix.vec3.set(transformVector, x, y, z);
+	setCurMatrixTop(glMatrix.mat4.translate(m, m, transformVector));
 }
 
 function Java_org_lwjgl_opengl_GL11_nglViewport(lib, x, y, width, height, funcPtr)
@@ -2563,6 +2608,7 @@ function Java_org_lwjgl_opengl_GL11_nglDisable(lib, a, funcPtr)
 		return pushInList(curList, arguments, Java_org_lwjgl_opengl_GL11_nglDisable);
 	if(a == glCtx.BLEND || a == glCtx.CULL_FACE || a == glCtx.DEPTH_TEST || a == glCtx.SCISSOR_TEST || a == glCtx.STENCIL_TEST)
 	{
+		if(extendedEnableShadow[a] === false) return;
 		glCtx.disable(a);
 		rememberExtendedEnableState(a, false);
 	}
@@ -2585,6 +2631,7 @@ function Java_org_lwjgl_opengl_GL11_nglEnable(lib, a, funcPtr)
 		return pushInList(curList, arguments, Java_org_lwjgl_opengl_GL11_nglEnable);
 	if(a == glCtx.BLEND || a == glCtx.CULL_FACE || a == glCtx.DEPTH_TEST || a == glCtx.SCISSOR_TEST || a == glCtx.STENCIL_TEST)
 	{
+		if(extendedEnableShadow[a] === true) return;
 		glCtx.enable(a);
 		rememberExtendedEnableState(a, true);
 	}
@@ -2773,7 +2820,7 @@ function Java_org_lwjgl_opengl_GL11_nglDisableClientState(lib, v, funcPtr)
 	}
 }
 
-function Java_org_lwjgl_opengl_GL11_nglColor4f(lib, r, g, b, a, funcPtr)
+function Java_org_lwjgl_opengl_GL11_nglColor4f(lib, r, g, b, a, funcPtr, batched = false)
 {
 	if(curList)
 		return pushInList(curList, arguments, Java_org_lwjgl_opengl_GL11_nglColor4f);
@@ -2781,7 +2828,7 @@ function Java_org_lwjgl_opengl_GL11_nglColor4f(lib, r, g, b, a, funcPtr)
 	immediateModeData.currentColor[1] = g;
 	immediateModeData.currentColor[2] = b;
 	immediateModeData.currentColor[3] = a;
-	if(immediateBeginActive && immediateInterleavedEnabled)
+	if((immediateBeginActive || batched) && immediateInterleavedEnabled)
 	{
 		if(!presentationStats.immediateColorAttribDeferredObserved) presentationStats.immediateColorAttribDeferredObserved = true;
 	}
@@ -2836,7 +2883,7 @@ function Java_org_lwjgl_opengl_GL11_nglEndList(lib, funcPtr)
 	curList = null;
 }
 
-function Java_org_lwjgl_opengl_GL11_nglColor3f(lib, r, g, b, funcPtr)
+function Java_org_lwjgl_opengl_GL11_nglColor3f(lib, r, g, b, funcPtr, batched = false)
 {
 	if(curList)
 		return pushInList(curList, arguments, Java_org_lwjgl_opengl_GL11_nglColor3f);
@@ -2844,7 +2891,7 @@ function Java_org_lwjgl_opengl_GL11_nglColor3f(lib, r, g, b, funcPtr)
 	immediateModeData.currentColor[1] = g;
 	immediateModeData.currentColor[2] = b;
 	immediateModeData.currentColor[3] = 1;
-	if(immediateBeginActive && immediateInterleavedEnabled)
+	if((immediateBeginActive || batched) && immediateInterleavedEnabled)
 	{
 		if(!presentationStats.immediateColorAttribDeferredObserved) presentationStats.immediateColorAttribDeferredObserved = true;
 	}
@@ -2918,7 +2965,8 @@ function Java_org_lwjgl_opengl_GL11_nglPushMatrix(lib, funcPtr)
 	if(curList)
 		return pushInList(curList, arguments, Java_org_lwjgl_opengl_GL11_nglPushMatrix);
 	var stack = ensureCurMatrixStack();
-	stack.push(glMatrix.mat4.clone(stack[stack.length - 1]));
+	var top = stack[stack.length - 1];
+	stack.push(freeMatrices.length ? glMatrix.mat4.copy(freeMatrices.pop(), top) : glMatrix.mat4.clone(top));
 }
 
 function Java_org_lwjgl_opengl_GL11_nglPopMatrix(lib, funcPtr)
@@ -2935,7 +2983,8 @@ function Java_org_lwjgl_opengl_GL11_nglPopMatrix(lib, funcPtr)
 		);
 		return;
 	}
-	stack.pop();
+	var popped = stack.pop();
+	if(popped && freeMatrices.length < 32) freeMatrices.push(popped);
 	markCurMatrixUniformDirty();
 }
 
@@ -2955,8 +3004,8 @@ function Java_org_lwjgl_opengl_GL11_nglRotatef(lib, angle, x, y, z, funcPtr)
 	if(curList)
 		return pushInList(curList, arguments, Java_org_lwjgl_opengl_GL11_nglRotatef);
 	var m = getCurMatrixTop();
-	var out = glMatrix.mat4.create();
-	setCurMatrixTop(glMatrix.mat4.rotate(out, m, angle * Math.PI / 180.0, glMatrix.vec3.fromValues(x, y, z)));
+	glMatrix.vec3.set(transformVector, x, y, z);
+	setCurMatrixTop(glMatrix.mat4.rotate(m, m, angle * Math.PI / 180.0, transformVector));
 }
 
 function Java_org_lwjgl_opengl_GL11_nglDepthMask(lib, a, funcPtr)
@@ -2973,6 +3022,10 @@ function Java_org_lwjgl_opengl_GL11_nglBlendFunc(lib, sfactor, dfactor)
 {
 	if(curList)
 		return pushInList(curList, arguments, Java_org_lwjgl_opengl_GL11_nglBlendFunc);
+	// Compare both RGB and alpha since an attribute restore uses blendFuncSeparate.
+	if(colorAttribShadow !== null &&
+		colorAttribShadow.blendSrcRgb === sfactor && colorAttribShadow.blendDstRgb === dfactor &&
+		colorAttribShadow.blendSrcAlpha === sfactor && colorAttribShadow.blendDstAlpha === dfactor) return;
 	glCtx.blendFunc(sfactor, dfactor);
 	if(colorAttribShadow !== null)
 	{
@@ -3033,8 +3086,8 @@ function Java_org_lwjgl_opengl_GL11_nglScalef(lib, x, y, z, funcPtr)
 	if(curList)
 		return pushInList(curList, arguments, Java_org_lwjgl_opengl_GL11_nglScalef);
 	var m = getCurMatrixTop();
-	var out = glMatrix.mat4.create();
-	setCurMatrixTop(glMatrix.mat4.scale(out, m, glMatrix.vec3.fromValues(x, y, z)));
+	glMatrix.vec3.set(transformVector, x, y, z);
+	setCurMatrixTop(glMatrix.mat4.scale(m, m, transformVector));
 }
 
 function Java_org_lwjgl_opengl_GL11_nglCallLists(lib, n, type, memPtr, funcPtr)
@@ -3336,8 +3389,8 @@ function Java_org_lwjgl_opengl_GL11_nglSubmitCommands(lib, data, count)
 			break;
 		case 2: Java_org_lwjgl_opengl_GL11_nglBegin(lib, data[i + 1], 0); break;
 		case 3: Java_org_lwjgl_opengl_GL11_nglEnd(lib, 0); break;
-		case 4: Java_org_lwjgl_opengl_GL11_nglColor4f(lib, data[i + 1], data[i + 2], data[i + 3], data[i + 4], 0); break;
-		case 5: Java_org_lwjgl_opengl_GL11_nglColor3f(lib, data[i + 1], data[i + 2], data[i + 3], 0); break;
+		case 4: Java_org_lwjgl_opengl_GL11_nglColor4f(lib, data[i + 1], data[i + 2], data[i + 3], data[i + 4], 0, true); break;
+		case 5: Java_org_lwjgl_opengl_GL11_nglColor3f(lib, data[i + 1], data[i + 2], data[i + 3], 0, true); break;
 		case 6: Java_org_lwjgl_opengl_GL11_nglEnable(lib, data[i + 1], 0); break;
 		case 7: Java_org_lwjgl_opengl_GL11_nglDisable(lib, data[i + 1], 0); break;
 		case 8: Java_org_lwjgl_opengl_GL11_nglBindTexture(lib, data[i + 1], data[i + 2], 0); break;
