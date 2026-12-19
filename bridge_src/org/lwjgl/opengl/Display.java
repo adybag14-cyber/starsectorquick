@@ -243,6 +243,7 @@ public final class Display {
     public static void update(boolean process_messages) {
         updateCount++;
         maybeLogLoop("update(" + process_messages + ")", updateCount);
+        GL11.flushCommands();
         LinuxContextImplementation.nSwapBuffers();
         if (process_messages) {
             processMessages();
@@ -288,6 +289,7 @@ public final class Display {
     public static void swapBuffers() throws LWJGLException {
         swapBuffersCount++;
         maybeLogLoop("swapBuffers", swapBuffersCount);
+        GL11.flushCommands();
         LinuxContextImplementation.nSwapBuffers();
     }
 

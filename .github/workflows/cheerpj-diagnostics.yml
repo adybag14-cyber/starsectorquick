@@ -8,6 +8,9 @@ on:
       - bridge_src/org/lwjgl/opengl/GL11.java
       - ci/*vertex-batch*
       - ci/VertexBatchJavaProbe.java
+      - ci/CommandBatchProbe.java
+      - ci/verify-command-batch.js
+      - ci/verify-lwjgl-immediate-interleaved.js
       - ci/renderer-experiment-state.js
       - ci/test-renderer-experiment-state.js
       - ci/refresh-runtime-jar-index.py

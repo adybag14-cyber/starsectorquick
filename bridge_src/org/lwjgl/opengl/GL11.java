@@ -35,8 +35,8 @@ public final class GL11 {
     private static boolean compilingList = false;
     private static final Set<Integer> liveTextureIds = new HashSet<Integer>();
 
-    // LWJGL_VERTEX_BATCH_V1: opt-in geometry transport only. Colors and every
-    // renderer state operation remain ordered through their original native calls.
+    // LWJGL_VERTEX_BATCH_V1: per-primitive fallback for startup and frames
+    // where the browser has declined command batching.
     private static final int VERTEX_BATCH_CAPACITY = 1024;
     private static FloatBuffer vertexBatchBuffer;
     private static float[] vertexBatchData;
@@ -68,7 +68,75 @@ public final class GL11 {
         }
     }
 
+    // Wire format shared with nglSubmitCommands in lwjgl.js. One opcode,
+    // followed by the original scalar arguments. No objects per command.
+    private static final int CMD_VERTEX = 1;
+    private static final int CMD_BEGIN = 2;
+    private static final int CMD_END = 3;
+    private static final int CMD_COLOR4 = 4;
+    private static final int CMD_COLOR3 = 5;
+    private static final int CMD_ENABLE = 6;
+    private static final int CMD_DISABLE = 7;
+    private static final int CMD_BIND_TEXTURE = 8;
+    private static final int CMD_BLEND_FUNC = 9;
+    private static final int CMD_PUSH_MATRIX = 10;
+    private static final int CMD_POP_MATRIX = 11;
+    private static final int CMD_TRANSLATE = 12;
+    private static final int CMD_ROTATE = 13;
+    private static final int CMD_SCALE = 14;
+    private static final int CMD_CALL_LIST = 15;
+    private static final int CMD_ALPHA_FUNC = 16;
+
+    // The browser consumes only the used prefix synchronously. Doubles represent
+    // both every Java int (texture/list IDs included) and every float exactly.
+    private static double[] commands;
+    private static int commandSize;
+    private static boolean recording;
+    private static boolean commandsUnavailable;
+
+    private static boolean prepareCommands() {
+        if (commands != null) return true;
+        if (commandsUnavailable) return false;
+        try {
+            commands = new double[8192];
+            return true;
+        } catch (OutOfMemoryError unavailable) {
+            commandsUnavailable = true;
+            return false;
+        }
+    }
+
+    static void flushCommands() {
+        int count = commandSize;
+        if (count == 0) return;
+        commandSize = 0;
+        nglSubmitCommands(commands, count);
+    }
+    static native void nglSubmitCommands(double[] data, int count);
+
+    // A capacity flush can fall inside a primitive. Send complete commands
+    // without injecting an End or changing current color / texture coordinates.
+    private static int reserve(int opcode, int args) {
+        if (commandSize + args + 1 > commands.length) flushCommands();
+        int offset = commandSize;
+        commands[offset] = opcode;
+        commandSize = offset + 1 + args;
+        return offset + 1;
+    }
+
+    private static void recordVertex(float x, float y, float z) {
+        int i = reserve(CMD_VERTEX, 5);
+        double[] data = commands;
+        data[i] = x;
+        data[i + 1] = y;
+        data[i + 2] = z;
+        data[i + 3] = currentTexCoordS;
+        data[i + 4] = currentTexCoordT;
+    }
+
     private static void flushVertexBatch() {
+        // Every operation outside the command set is an ordering barrier.
+        if (commandSize != 0) flushCommands();
         int count = vertexBatchCount;
         if (count == 0) return;
         if (count == 1) {
@@ -200,31 +268,61 @@ public final class GL11 {
         }
     }
 
-    public static void glAlphaFunc(int p0, float p1) { flushVertexBatch(); nglAlphaFunc(p0, p1, 0L); }
+    public static void glAlphaFunc(int p0, float p1) {
+        if (recording) {
+            int i = reserve(CMD_ALPHA_FUNC, 2);
+            commands[i] = p0; commands[i + 1] = p1;
+            return;
+        }
+        flushVertexBatch();
+        nglAlphaFunc(p0, p1, 0L);
+    }
     static native void nglAlphaFunc(int p0, float p1, long p2);
 
     public static void glArrayElement(int p0) {}
 
     public static void glBegin(int p0) {
+        if (recording) {
+            commands[reserve(CMD_BEGIN, 1)] = p0;
+            return;
+        }
         flushVertexBatch();
-        // The JS return is read once per primitive, permitting same-session A/B.
+        // The fallback still negotiates vertex transport per primitive.
         boolean requested = nglBegin(p0, 0L);
         vertexBatchActive = requested && !compilingList && prepareVertexBatch();
     }
     static native boolean nglBegin(int p0, long p1);
 
-    public static void glBindTexture(int p0, int p1) { flushVertexBatch();
+    public static void glBindTexture(int p0, int p1) {
         if (p1 > 0) {
             liveTextureIds.add(Integer.valueOf(p1));
         }
+        if (recording) {
+            int i = reserve(CMD_BIND_TEXTURE, 2);
+            commands[i] = p0; commands[i + 1] = p1;
+            return;
+        }
+        flushVertexBatch();
         nglBindTexture(p0, p1, 0L);
     }
     static native void nglBindTexture(int p0, int p1, long p2);
 
-    public static void glBlendFunc(int p0, int p1) { flushVertexBatch(); nglBlendFunc(p0, p1, 0L); }
+    public static void glBlendFunc(int p0, int p1) {
+        if (recording) {
+            int i = reserve(CMD_BLEND_FUNC, 2);
+            commands[i] = p0; commands[i + 1] = p1;
+            return;
+        }
+        flushVertexBatch();
+        nglBlendFunc(p0, p1, 0L);
+    }
     static native void nglBlendFunc(int p0, int p1, long p2);
 
     public static void glCallList(int p0) {
+        if (recording) {
+            commands[reserve(CMD_CALL_LIST, 1)] = p0;
+            return;
+        }
         flushVertexBatch();
         // Lists may contain their own Begin/End. Resume batching only after a
         // fresh Java Begin handshake; scalar calls retain permissive legacy behavior.
@@ -233,20 +331,41 @@ public final class GL11 {
     }
     static native void nglCallList(int p0, long p1);
 
-    public static void glClear(int p0) { flushVertexBatch(); nglClear(p0, 0L); }
-    static native void nglClear(int p0, long p1);
+    public static void glClear(int p0) {
+        flushVertexBatch();
+        // Negotiate once at the existing clear boundary. Older JS bridges
+        // and disabled batching keep the scalar / per-primitive paths.
+        recording = nglClear(p0, 0L) && !compilingList && prepareCommands();
+    }
+    static native boolean nglClear(int p0, long p1);
 
     public static void glClearColor(float p0, float p1, float p2, float p3) { flushVertexBatch(); nglClearColor(p0, p1, p2, p3, 0L); }
     static native void nglClearColor(float p0, float p1, float p2, float p3, long p4);
 
     public static void glColor3d(double p0, double p1, double p2) { glColor3f((float) p0, (float) p1, (float) p2); }
 
-    public static void glColor3f(float p0, float p1, float p2) { flushVertexBatch(); nglColor3f(p0, p1, p2, 0L); }
+    public static void glColor3f(float p0, float p1, float p2) {
+        if (recording) {
+            int i = reserve(CMD_COLOR3, 3);
+            commands[i] = p0; commands[i + 1] = p1; commands[i + 2] = p2;
+            return;
+        }
+        flushVertexBatch();
+        nglColor3f(p0, p1, p2, 0L);
+    }
     static native void nglColor3f(float p0, float p1, float p2, long p3);
 
     public static void glColor3ub(byte p0, byte p1, byte p2) { glColor4ub(p0, p1, p2, (byte) 255); }
 
-    public static void glColor4f(float p0, float p1, float p2, float p3) { flushVertexBatch(); nglColor4f(p0, p1, p2, p3, 0L); }
+    public static void glColor4f(float p0, float p1, float p2, float p3) {
+        if (recording) {
+            int i = reserve(CMD_COLOR4, 4);
+            commands[i] = p0; commands[i + 1] = p1; commands[i + 2] = p2; commands[i + 3] = p3;
+            return;
+        }
+        flushVertexBatch();
+        nglColor4f(p0, p1, p2, p3, 0L);
+    }
     static native void nglColor4f(float p0, float p1, float p2, float p3, long p4);
 
     public static void glColor4ub(byte p0, byte p1, byte p2, byte p3) {
@@ -287,11 +406,16 @@ public final class GL11 {
         }
     }
 
-    public static void glDisable(int p0) { flushVertexBatch();
+    public static void glDisable(int p0) {
         if (!disableLogged) {
             disableLogged = true;
             System.out.println("Bridge GL11.glDisable(" + p0 + ")");
         }
+        if (recording) {
+            commands[reserve(CMD_DISABLE, 1)] = p0;
+            return;
+        }
+        flushVertexBatch();
         nglDisable(p0, 0L);
     }
     static native void nglDisable(int p0, long p1);
@@ -309,13 +433,24 @@ public final class GL11 {
         glDrawArrays(p0, 0, p1.remaining());
     }
 
-    public static void glEnable(int p0) { flushVertexBatch(); nglEnable(p0, 0L); }
+    public static void glEnable(int p0) {
+        if (recording) {
+            commands[reserve(CMD_ENABLE, 1)] = p0;
+            return;
+        }
+        flushVertexBatch();
+        nglEnable(p0, 0L);
+    }
     static native void nglEnable(int p0, long p1);
 
     public static void glEnableClientState(int p0) { flushVertexBatch(); nglEnableClientState(p0, 0L); }
     static native void nglEnableClientState(int p0, long p1);
 
     public static void glEnd() {
+        if (recording) {
+            reserve(CMD_END, 0);
+            return;
+        }
         flushVertexBatch();
         vertexBatchActive = false;
         nglEnd(0L);
@@ -440,6 +575,9 @@ public final class GL11 {
         vertexBatchActive = false;
         savedListTexCoordS = currentTexCoordS;
         savedListTexCoordT = currentTexCoordT;
+        // List compilation stays scalar until the next clear. Lists may
+        // contain their own Begin/End and must never capture a transport call.
+        recording = false;
         compilingList = true;
         nglNewList(p0, p1, 0L);
     }
@@ -468,7 +606,14 @@ public final class GL11 {
     }
     static native void nglPopAttrib(long p0);
 
-    public static void glPopMatrix() { flushVertexBatch(); nglPopMatrix(0L); }
+    public static void glPopMatrix() {
+        if (recording) {
+            reserve(CMD_POP_MATRIX, 0);
+            return;
+        }
+        flushVertexBatch();
+        nglPopMatrix(0L);
+    }
     static native void nglPopMatrix(long p0);
 
     public static void glPushAttrib(int p0) { flushVertexBatch();
@@ -480,7 +625,14 @@ public final class GL11 {
     }
     static native void nglPushAttrib(int p0, long p1);
 
-    public static void glPushMatrix() { flushVertexBatch(); nglPushMatrix(0L); }
+    public static void glPushMatrix() {
+        if (recording) {
+            reserve(CMD_PUSH_MATRIX, 0);
+            return;
+        }
+        flushVertexBatch();
+        nglPushMatrix(0L);
+    }
     static native void nglPushMatrix(long p0);
 
     public static void glMultMatrix(FloatBuffer p0) { flushVertexBatch();
@@ -500,10 +652,26 @@ public final class GL11 {
         }
     }
 
-    public static void glRotatef(float p0, float p1, float p2, float p3) { flushVertexBatch(); nglRotatef(p0, p1, p2, p3, 0L); }
+    public static void glRotatef(float p0, float p1, float p2, float p3) {
+        if (recording) {
+            int i = reserve(CMD_ROTATE, 4);
+            commands[i] = p0; commands[i + 1] = p1; commands[i + 2] = p2; commands[i + 3] = p3;
+            return;
+        }
+        flushVertexBatch();
+        nglRotatef(p0, p1, p2, p3, 0L);
+    }
     static native void nglRotatef(float p0, float p1, float p2, float p3, long p4);
 
-    public static void glScalef(float p0, float p1, float p2) { flushVertexBatch(); nglScalef(p0, p1, p2, 0L); }
+    public static void glScalef(float p0, float p1, float p2) {
+        if (recording) {
+            int i = reserve(CMD_SCALE, 3);
+            commands[i] = p0; commands[i + 1] = p1; commands[i + 2] = p2;
+            return;
+        }
+        flushVertexBatch();
+        nglScalef(p0, p1, p2, 0L);
+    }
     static native void nglScalef(float p0, float p1, float p2, long p3);
 
     public static void glScissor(int p0, int p1, int p2, int p3) { flushVertexBatch(); nglScissor(p0, p1, p2, p3, 0L); }
@@ -558,11 +726,20 @@ public final class GL11 {
 
     public static void glTranslated(double p0, double p1, double p2) { glTranslatef((float) p0, (float) p1, (float) p2); }
 
-    public static void glTranslatef(float p0, float p1, float p2) { flushVertexBatch(); nglTranslatef(p0, p1, p2, 0L); }
+    public static void glTranslatef(float p0, float p1, float p2) {
+        if (recording) {
+            int i = reserve(CMD_TRANSLATE, 3);
+            commands[i] = p0; commands[i + 1] = p1; commands[i + 2] = p2;
+            return;
+        }
+        flushVertexBatch();
+        nglTranslatef(p0, p1, p2, 0L);
+    }
     static native void nglTranslatef(float p0, float p1, float p2, long p3);
 
     public static void glVertex2f(float p0, float p1) {
-        if (vertexBatchActive) appendVertexBatch(p0, p1, 0.0f);
+        if (recording) recordVertex(p0, p1, 0.0f);
+        else if (vertexBatchActive) appendVertexBatch(p0, p1, 0.0f);
         else nglVertex3fTexCoord(p0, p1, 0.0f, currentTexCoordS, currentTexCoordT, 0L);
     }
     static native void nglVertex2f(float p0, float p1, long p2);
@@ -570,7 +747,8 @@ public final class GL11 {
     public static void glVertex3d(double p0, double p1, double p2) { glVertex3f((float) p0, (float) p1, (float) p2); }
 
     public static void glVertex3f(float p0, float p1, float p2) {
-        if (vertexBatchActive) appendVertexBatch(p0, p1, p2);
+        if (recording) recordVertex(p0, p1, p2);
+        else if (vertexBatchActive) appendVertexBatch(p0, p1, p2);
         else nglVertex3fTexCoord(p0, p1, p2, currentTexCoordS, currentTexCoordT, 0L);
     }
     static native void nglVertex3f(float p0, float p1, float p2, long p3);
