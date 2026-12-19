@@ -202,7 +202,8 @@ jobs:
           STARSECTOR_PRE_SCREENSHOT_FRAMES: '120'
           STARSECTOR_BROWSER_RENDERER: ${{ matrix.renderer }}
           # Measure first, then profile the software backend in the same campaign.
-          STARSECTOR_RUNNER_DIAGNOSTICS: ${{ matrix.renderer == 'mesa-llvmpipe' && 'true' || 'false' }}
+          STARSECTOR_RUNNER_DIAGNOSTICS: ${{ matrix.scenario == 'gameplay' && 'true' || 'false' }}
+          STARSECTOR_COMMAND_SCREEN: 'true'
           STARSECTOR_DIAGNOSTIC_WINDOWS: '1'
           STARSECTOR_COLOR_CACHE_AB: 'false'
           STARSECTOR_DEPTH_PAIRED: 'true'

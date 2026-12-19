@@ -2375,6 +2375,8 @@ function Java_org_lwjgl_opengl_GL11_nglClear(lib, a, funcPtr)
 		if(compatDrawDiagnostics.currentClears.length > 32) compatDrawDiagnostics.currentClears.shift();
 	}
 	glCtx.clear(a);
+	return window.__STARSECTOR_RUNTIME_STATE__?.state === "campaign" &&
+		window.__LWJGL_COMMAND_BATCH__ !== false && window.__LWJGL_VERTEX_BATCH__ === true;
 }
 
 // LWJGL_CAMPAIGN_BOUNDARY_EXPERIMENT_V1_BEGIN
@@ -3305,6 +3307,55 @@ function Java_org_lwjgl_opengl_GL11_nglTexCoord2f(lib, x, y, funcPtr)
 	immediateModeData.texCoordPos = curPos + 2;
 }
 
+// LWJGL_COMMAND_BATCH_BEGIN
+// Same operations as the scalar bridge, including list replay, state changes,
+// and each original Begin/End. Only the synchronous JNI transport differs.
+var commandBatchStats = { calls: 0, commands: 0, vertices: 0 };
+if(typeof window !== "undefined") window.__lwjglCommandBatchStats = commandBatchStats;
+var commandWidths = [0, 6, 2, 1, 5, 4, 2, 2, 3, 3, 1, 1, 4, 5, 4, 2, 3];
+function Java_org_lwjgl_opengl_GL11_nglSubmitCommands(lib, data, count)
+{
+	if(curList || !(data instanceof Float64Array) || !Number.isInteger(count) ||
+		count <= 0 || count > 8192 || count > data.length)
+		throw new Error("Invalid LWJGL command batch");
+	var vertices = 0, commands = 0;
+	for(var i = 0; i < count; i += width)
+	{
+		var op = data[i];
+		var width = commandWidths[op];
+		if(!width || i + width > count) throw new Error("Invalid LWJGL command at " + i);
+		switch(op)
+		{
+		case 1:
+			appendImmediateVertex(data[i+1], data[i+2], data[i+3], data[i+4], data[i+5]);
+			vertexBatchCurrentVertices++;
+			vertices++;
+			break;
+		case 2: Java_org_lwjgl_opengl_GL11_nglBegin(lib, data[i+1], 0); break;
+		case 3: Java_org_lwjgl_opengl_GL11_nglEnd(lib, 0); break;
+		case 4: Java_org_lwjgl_opengl_GL11_nglColor4f(lib, data[i+1], data[i+2], data[i+3], data[i+4], 0); break;
+		case 5: Java_org_lwjgl_opengl_GL11_nglColor3f(lib, data[i+1], data[i+2], data[i+3], 0); break;
+		case 6: Java_org_lwjgl_opengl_GL11_nglEnable(lib, data[i+1], 0); break;
+		case 7: Java_org_lwjgl_opengl_GL11_nglDisable(lib, data[i+1], 0); break;
+		case 8: Java_org_lwjgl_opengl_GL11_nglBindTexture(lib, data[i+1], data[i+2], 0); break;
+		case 9: Java_org_lwjgl_opengl_GL11_nglBlendFunc(lib, data[i+1], data[i+2], 0); break;
+		case 10: Java_org_lwjgl_opengl_GL11_nglPushMatrix(lib, 0); break;
+		case 11: Java_org_lwjgl_opengl_GL11_nglPopMatrix(lib, 0); break;
+		case 12: Java_org_lwjgl_opengl_GL11_nglTranslatef(lib, data[i+1], data[i+2], data[i+3], 0); break;
+		case 13: Java_org_lwjgl_opengl_GL11_nglRotatef(lib, data[i+1], data[i+2], data[i+3], data[i+4], 0); break;
+		case 14: Java_org_lwjgl_opengl_GL11_nglScalef(lib, data[i+1], data[i+2], data[i+3], 0); break;
+		case 15: Java_org_lwjgl_opengl_GL11_nglCallList(lib, data[i+1], 0); break;
+		case 16: Java_org_lwjgl_opengl_GL11_nglAlphaFunc(lib, data[i+1], data[i+2], 0); break;
+		}
+		commands++;
+	}
+	if(vertices) vertexBatchStats.batchCalls++;
+	commandBatchStats.calls++;
+	commandBatchStats.commands += commands;
+	commandBatchStats.vertices += vertices;
+}
+// LWJGL_COMMAND_BATCH_END
+
 // LWJGL_VERTEX_BATCH_V1_BEGIN
 // One bounded direct-memory geometry message replaces many JNI vertex calls.
 // State/color changes are still sent in order by GL11.java. The counters for
@@ -3478,7 +3529,11 @@ function uploadImmediateInterleaved(vertexCount)
 	var data = immediateModeData.interleavedBuf.subarray(0, floatCount);
 	var stride = 9 * 4;
 	glCtx.bindBuffer(glCtx.ARRAY_BUFFER, vertexBuffer);
-	glCtx.bufferData(glCtx.ARRAY_BUFFER, data, glCtx.STATIC_DRAW);
+	// The next immediate draw replaces this entire store. Static usage can
+	// make the driver optimize a buffer that will never be reused.
+	var usage = typeof window !== "undefined" && window.__LWJGL_STREAM_DRAW__ === false
+		? glCtx.STATIC_DRAW : glCtx.STREAM_DRAW;
+	glCtx.bufferData(glCtx.ARRAY_BUFFER, data, usage);
 	if(immediatePointerLayoutDirty)
 	{
 		glCtx.vertexAttribPointer(vertexPosition, 3, glCtx.FLOAT, false, stride, 0);
@@ -3736,6 +3791,7 @@ export default {
 	Java_org_lwjgl_opengl_LinuxContextImplementation_nSetSwapInterval,
 	Java_org_lwjgl_opengl_GL11_nglClearColor,
 	Java_org_lwjgl_opengl_GL11_nglClear,
+	Java_org_lwjgl_opengl_GL11_nglSubmitCommands,
 	Java_org_lwjgl_opengl_LinuxContextImplementation_nSwapBuffers,
 	Java_org_lwjgl_opengl_LinuxEvent_getPending,
 	Java_org_lwjgl_opengl_GL11_nglMatrixMode,
