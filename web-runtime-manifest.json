@@ -1,9 +1,9 @@
 {
   "profile": {
     "profile": "full-stock-campaign",
-    "sourceSha": "3d88c9a1997643d50553517eb8eba025543377a0",
-    "workflowRunId": "50525540181",
-    "generatedAt": "2026-12-19T18:48:11.460848+00:00",
+    "sourceSha": "943b695c93cd4fa23512e3a6337dc90f979a12ce",
+    "workflowRunId": "50539686868",
+    "generatedAt": "2026-12-19T21:08:05.109811+00:00",
     "overlayFiles": 3776,
     "dataPack": {
       "version": 1,
@@ -622,12 +622,12 @@
     {
       "path": "jars/bridge.jar",
       "bytes": 95736,
-      "sha256": "c39d688f482aefa829673915761d99198e172b2180cd09a670cfa1360f4e354d"
+      "sha256": "6c967438ed7ea1fa5252412eaf38745c3b866b4706eb46984fd2d8a73741d6ef"
     },
     {
       "path": "jars/fixer_patch.jar",
-      "bytes": 255633,
-      "sha256": "61cc42c04988b4a2cd71f764b5a8456d6ceb846b8051466365960187d4321493"
+      "bytes": 255833,
+      "sha256": "603c312bb4aeb69ff5b23898f6a4ad704f00a41aa654b09c579181adcce3bc2d"
     },
     {
       "path": "jars/fs.common_obf.jar",
@@ -637,7 +637,7 @@
     {
       "path": "jars/index.list",
       "bytes": 466,
-      "sha256": "8bc3874b04e554fd7107cf294c140e300b2f05b514474aaec0b20570f94dadbc"
+      "sha256": "7b9f69ae3449b9f1bffb442d2281a338f6bdb115a2fee1b862b24bf190196410"
     },
     {
       "path": "jars/scripts-precompiled.jar",
@@ -652,7 +652,7 @@
     {
       "path": "jars/starfarer_obf.jar",
       "bytes": 6029539,
-      "sha256": "6dd5b4bac065b0d281448ed9ce7ae1116bdb21167600df0a3521b1d557933dda"
+      "sha256": "4c2a2cb72b752924fbcdd80ed403224efc1f132abceec37287c542efd68598ff"
     },
     {
       "path": "jars/txw2-2.3.1.jar",
@@ -661,8 +661,8 @@
     },
     {
       "path": "launch.html",
-      "bytes": 116603,
-      "sha256": "52069064b00c556b60e22825e2dc756bf9094ad19a3e28b093b7e6a47b9a1f33"
+      "bytes": 117104,
+      "sha256": "465f54153fbcfe2f14958db7fcc09c949efdecd88ab4ae2db5ed23c341adf9c7"
     },
     {
       "path": "resources/settings.json",
@@ -18896,8 +18896,8 @@
     },
     {
       "path": "starsectorquick-sw.js",
-      "bytes": 25974,
-      "sha256": "73aaf1943ac2e23401a4988d01628d154ebb71f33a9699f742dac930ed05e049"
+      "bytes": 25971,
+      "sha256": "1b4004bb6e716e67d5c3c2886d661d0ddf2abd21e71f919e53827da056f54f1d"
     }
   ]
 }

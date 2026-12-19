@@ -828,7 +828,7 @@
                 const ensureRemotePathAliasWorker = async () => {
                     if (isLocal || !('serviceWorker' in navigator)) return;
 
-                    const aliasWorkerVersion = '20261219-present-v1';
+                    const aliasWorkerVersion = '20261219-save-v1';
                     window.__STARSECTOR_ALIAS_WORKER_VERSION__ = aliasWorkerVersion;
                     const workerUrl = `${siteRootUrl}starsectorquick-sw.js?v=${aliasWorkerVersion}`;
                     const scopePath = new URL(siteRootUrl).pathname;
@@ -1814,7 +1814,7 @@
                     try {
                         const firstJarUrl = `${siteRootUrl}jars/${jarFiles[0]}`;
                         const firstResp = await primeJarRange(firstJarUrl, 'reload');
-                        const workerVersion = window.__STARSECTOR_ALIAS_WORKER_VERSION__ || '20261219-present-v1';
+                        const workerVersion = window.__STARSECTOR_ALIAS_WORKER_VERSION__ || '20261219-save-v1';
                         const manifestResp = await fetch(`${siteRootUrl}starsector-jar-pack-v1.json?sw=${encodeURIComponent(workerVersion)}`, {
                             cache: 'force-cache'
                         });
@@ -1899,6 +1899,14 @@
         });
 
         const launchParams = new URLSearchParams(window.location.search);
+        if (launchParams.get('continue') === '1') {
+            // Keep this choice across a worker update/reload. Never clear the
+            // mounted saves or create a replacement campaign on a failed load.
+            window.__STARSECTOR_SKIP_CHEERPJ_STORAGE_RESET__ = true;
+            window.__STARSECTOR_AUTO_CAMPAIGN_MODE__ = 'continue_direct';
+            window.__STARSECTOR_BROWSER_TUTORIAL__ = false;
+            document.getElementById('startBtn').textContent = 'CONTINUE CAMPAIGN';
+        }
         const shouldAutostart = launchParams.get('manual') !== '1' && launchParams.get('autostart') === '1';
         if (shouldAutostart) {
             setTimeout(() => {
