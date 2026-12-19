@@ -54144,7 +54144,7 @@ data/codex/spacers_manual_other.txt{
 	##############################################################
 	
 	"vsync":true,
-	"fps":60,
+	"fps":80,
 	"devMode":true,
 	"godMode":false, # 100x damage dealt, no damage taken
 	"playtestingMode":false, # turns off some debug flags while in dev mode, doesn't do anything if not in dev mode.

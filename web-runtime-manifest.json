@@ -1,15 +1,15 @@
 {
   "profile": {
     "profile": "full-stock-campaign",
-    "sourceSha": "5dc9139c3a06bfc7c43e895aed9aba46d2a16b29",
-    "workflowRunId": "50512644508",
-    "generatedAt": "2026-12-19T16:44:53.236068+00:00",
+    "sourceSha": "f965ce7d00ebe8d2a477eaccbb23b37e57f00837",
+    "workflowRunId": "50519068622",
+    "generatedAt": "2026-12-19T17:46:45.356780+00:00",
     "overlayFiles": 3774,
     "dataPack": {
       "version": 1,
       "fileCount": 1696,
       "bytes": 10099127,
-      "sha256": "62043c6f8517f04bb5057ce3715d38d9d6ba8098bd3c7c995363893ec248bf1d"
+      "sha256": "c3d645be411eb3c40b786ce2e8270e12fda03b7159ca081872db729c35cb415d"
     },
     "graphicsPack": {
       "version": 1,
@@ -31,8 +31,8 @@
     },
     {
       "path": "build/final/wasm-modules/lwjgl.js",
-      "bytes": 147883,
-      "sha256": "9c9b9de5a736a9219985ea55bf2437b3675dee7191f91db394aa4b2781635365"
+      "bytes": 150566,
+      "sha256": "120fcffd58261624e89e68741989db8b78f993457d49a3894a0a6b25b4c2970e"
     },
     {
       "path": "data/campaign/econ/algebbar.json",
@@ -177,7 +177,7 @@
     {
       "path": "data/config/settings.json",
       "bytes": 99933,
-      "sha256": "c6630ffd9b64a6c5d4184516b139965f93555607e358f6d44f17a431aa1683bd"
+      "sha256": "5b83ad4acd90682f1d3e464b8d414a4b867727b9691ea4109fcaa58c34e5c9f5"
     },
     {
       "path": "data/hullmods/index.list",
@@ -611,13 +611,13 @@
     },
     {
       "path": "jars/bridge.jar",
-      "bytes": 95781,
-      "sha256": "fb9b87908558b24629408aafd9b834b1fcbcab3d75b956dbd438a44ea511b823"
+      "bytes": 95736,
+      "sha256": "b1bbcaec82d98c0ea43677fa25ba07df10bf0db2b8cf6809bea6ebac8671b3d6"
     },
     {
       "path": "jars/fixer_patch.jar",
       "bytes": 255633,
-      "sha256": "0c4758272fd5509b31f54f5cf1f28c4dfe85a01773b2af9c02a75d615e346e73"
+      "sha256": "9fc255238b4a56cbc0723791ab3d137414a56c46efb3a6d26c49ed142663edbd"
     },
     {
       "path": "jars/fs.common_obf.jar",
@@ -627,7 +627,7 @@
     {
       "path": "jars/index.list",
       "bytes": 466,
-      "sha256": "55169110eeadce267d5e63909394c8e48e047ffbafe591ded96a16f499a3827f"
+      "sha256": "8bc3874b04e554fd7107cf294c140e300b2f05b514474aaec0b20570f94dadbc"
     },
     {
       "path": "jars/scripts-precompiled.jar",
@@ -642,7 +642,7 @@
     {
       "path": "jars/starfarer_obf.jar",
       "bytes": 6029539,
-      "sha256": "30b507c41d389baefd448ecc6b08da6e7abd17c5359c168a6260e2931e9368f9"
+      "sha256": "d429805799d841164db74b20036c5a767edd0f88b35ff6f13f8cc908a724bc70"
     },
     {
       "path": "jars/txw2-2.3.1.jar",
@@ -651,23 +651,23 @@
     },
     {
       "path": "launch.html",
-      "bytes": 116479,
-      "sha256": "f402b34aab8007a06e5dd9860bc97b4d97bccf940a0c6a3d0b8945745bc031e9"
+      "bytes": 116603,
+      "sha256": "a0ac2e869166d44cdc17cf7565120b2ab153d34fe18d9d07f4f4890fc65fd5f0"
     },
     {
       "path": "resources/settings.json",
       "bytes": 85948,
-      "sha256": "5b6fdd2db212bd3f95400611da3d213666e7350c616fddebeec7ab8efc4555ea"
+      "sha256": "bb8746f490a8452aa0e3b52742f2e0362ed3e06b396f66dbea8f6ab9541510a4"
     },
     {
       "path": "starsector-data-pack-v1.bin",
       "bytes": 10099127,
-      "sha256": "62043c6f8517f04bb5057ce3715d38d9d6ba8098bd3c7c995363893ec248bf1d"
+      "sha256": "c3d645be411eb3c40b786ce2e8270e12fda03b7159ca081872db729c35cb415d"
     },
     {
       "path": "starsector-data-pack-v1.json",
       "bytes": 176548,
-      "sha256": "2254637bbfbeff75305e5e78686a3b1a96cdb9840874561497456878464c4cbf"
+      "sha256": "9a352ec93b0ed5828d8c205ee3990b092e6d152a877b4b617f1b2d6956b67aa8"
     },
     {
       "path": "starsector-graphics-pack-v1.json",
@@ -947,7 +947,7 @@
     {
       "path": "starsector/starsector/data/config/settings.json",
       "bytes": 99933,
-      "sha256": "c6630ffd9b64a6c5d4184516b139965f93555607e358f6d44f17a431aa1683bd"
+      "sha256": "5b83ad4acd90682f1d3e464b8d414a4b867727b9691ea4109fcaa58c34e5c9f5"
     },
     {
       "path": "starsector/starsector/data/hullmods/index.list",
@@ -18787,7 +18787,7 @@
     {
       "path": "starsector/starsector/settings.json",
       "bytes": 85948,
-      "sha256": "5b6fdd2db212bd3f95400611da3d213666e7350c616fddebeec7ab8efc4555ea"
+      "sha256": "bb8746f490a8452aa0e3b52742f2e0362ed3e06b396f66dbea8f6ab9541510a4"
     },
     {
       "path": "starsector/starsector/sounds/index.list",
@@ -18886,8 +18886,8 @@
     },
     {
       "path": "starsectorquick-sw.js",
-      "bytes": 25973,
-      "sha256": "b85f8f6174add1ff047183b7a3ed90397a004d9e42faaca3c2a568a32d660573"
+      "bytes": 25974,
+      "sha256": "b79921a79d0fd01fef0a75b1f13c7ca000821237082ec871bfe84e717ce3f82b"
     }
   ]
 }
