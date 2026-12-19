@@ -1,10 +1,10 @@
 {
   "profile": {
     "profile": "full-stock-campaign",
-    "sourceSha": "f965ce7d00ebe8d2a477eaccbb23b37e57f00837",
-    "workflowRunId": "50519068622",
-    "generatedAt": "2026-12-19T17:46:45.356780+00:00",
-    "overlayFiles": 3774,
+    "sourceSha": "3d88c9a1997643d50553517eb8eba025543377a0",
+    "workflowRunId": "50525540181",
+    "generatedAt": "2026-12-19T18:48:11.460848+00:00",
+    "overlayFiles": 3776,
     "dataPack": {
       "version": 1,
       "fileCount": 1696,
@@ -30,9 +30,19 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
+      "path": "build/final/wasm-modules/lwjgl-present-worker.js",
+      "bytes": 794,
+      "sha256": "72dd1bf9ad711d16a1fabf4f942ffbba08c1960d1c25c3a443a38f282546d7e8"
+    },
+    {
+      "path": "build/final/wasm-modules/lwjgl-presenter.js",
+      "bytes": 4922,
+      "sha256": "8525061191992a54e5bee209a996c86bb916b118f93a6c8396bab8ad37c00703"
+    },
+    {
       "path": "build/final/wasm-modules/lwjgl.js",
-      "bytes": 150566,
-      "sha256": "120fcffd58261624e89e68741989db8b78f993457d49a3894a0a6b25b4c2970e"
+      "bytes": 151198,
+      "sha256": "3334a4074ebabfca109eefc2a2d4bcddae6b1e4d3024bef5571078691c5ba10c"
     },
     {
       "path": "data/campaign/econ/algebbar.json",
@@ -612,12 +622,12 @@
     {
       "path": "jars/bridge.jar",
       "bytes": 95736,
-      "sha256": "b1bbcaec82d98c0ea43677fa25ba07df10bf0db2b8cf6809bea6ebac8671b3d6"
+      "sha256": "c39d688f482aefa829673915761d99198e172b2180cd09a670cfa1360f4e354d"
     },
     {
       "path": "jars/fixer_patch.jar",
       "bytes": 255633,
-      "sha256": "9fc255238b4a56cbc0723791ab3d137414a56c46efb3a6d26c49ed142663edbd"
+      "sha256": "61cc42c04988b4a2cd71f764b5a8456d6ceb846b8051466365960187d4321493"
     },
     {
       "path": "jars/fs.common_obf.jar",
@@ -642,7 +652,7 @@
     {
       "path": "jars/starfarer_obf.jar",
       "bytes": 6029539,
-      "sha256": "d429805799d841164db74b20036c5a767edd0f88b35ff6f13f8cc908a724bc70"
+      "sha256": "6dd5b4bac065b0d281448ed9ce7ae1116bdb21167600df0a3521b1d557933dda"
     },
     {
       "path": "jars/txw2-2.3.1.jar",
@@ -652,7 +662,7 @@
     {
       "path": "launch.html",
       "bytes": 116603,
-      "sha256": "a0ac2e869166d44cdc17cf7565120b2ab153d34fe18d9d07f4f4890fc65fd5f0"
+      "sha256": "52069064b00c556b60e22825e2dc756bf9094ad19a3e28b093b7e6a47b9a1f33"
     },
     {
       "path": "resources/settings.json",
@@ -18887,7 +18897,7 @@
     {
       "path": "starsectorquick-sw.js",
       "bytes": 25974,
-      "sha256": "b79921a79d0fd01fef0a75b1f13c7ca000821237082ec871bfe84e717ce3f82b"
+      "sha256": "73aaf1943ac2e23401a4988d01628d154ebb71f33a9699f742dac930ed05e049"
     }
   ]
 }

@@ -28,13 +28,13 @@
     "fixer_patch.jar": {
       "offset": 0,
       "length": 255633,
-      "sha256": "9fc255238b4a56cbc0723791ab3d137414a56c46efb3a6d26c49ed142663edbd",
+      "sha256": "61cc42c04988b4a2cd71f764b5a8456d6ceb846b8051466365960187d4321493",
       "type": "application/java-archive"
     },
     "bridge.jar": {
       "offset": 255633,
       "length": 95736,
-      "sha256": "b1bbcaec82d98c0ea43677fa25ba07df10bf0db2b8cf6809bea6ebac8671b3d6",
+      "sha256": "c39d688f482aefa829673915761d99198e172b2180cd09a670cfa1360f4e354d",
       "type": "application/java-archive"
     },
     "fixer.jar": {
@@ -70,7 +70,7 @@
     "starfarer_obf.jar": {
       "offset": 11181166,
       "length": 6029539,
-      "sha256": "d429805799d841164db74b20036c5a767edd0f88b35ff6f13f8cc908a724bc70",
+      "sha256": "6dd5b4bac065b0d281448ed9ce7ae1116bdb21167600df0a3521b1d557933dda",
       "type": "application/java-archive"
     },
     "jogg-0.0.7.jar": {

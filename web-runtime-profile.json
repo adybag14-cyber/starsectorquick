@@ -1,9 +1,9 @@
 {
   "profile": "full-stock-campaign",
-  "sourceSha": "f965ce7d00ebe8d2a477eaccbb23b37e57f00837",
-  "workflowRunId": "50519068622",
-  "generatedAt": "2026-12-19T17:46:45.356780+00:00",
-  "overlayFiles": 3774,
+  "sourceSha": "3d88c9a1997643d50553517eb8eba025543377a0",
+  "workflowRunId": "50525540181",
+  "generatedAt": "2026-12-19T18:48:11.460848+00:00",
+  "overlayFiles": 3776,
   "dataPack": {
     "version": 1,
     "fileCount": 1696,

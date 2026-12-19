@@ -3,13 +3,25 @@ const { default: glMatrix } = await import("./gl-matrix-loader.js");
 
 const glCanvas = window.lwjglCanvasElement;
 if (!(glCanvas instanceof HTMLCanvasElement)) throw new Error("window.lwjglCanvasElement is not set or is not a canvas");
-const glCtx = glCanvas.getContext("webgl2", {
+const glOptions = {
 	antialias: false,
 	alpha: false,
 	preserveDrawingBuffer: false,
 	desynchronized: true,
 	powerPreference: "high-performance"
-});
+};
+let presenter = null;
+try {
+	const {createPresenter} = await import("./lwjgl-presenter.js");
+	presenter = await createPresenter(glCanvas, glOptions);
+} catch (error) {
+	console.warn("Using direct WebGL presentation", error);
+}
+const glCtx = presenter ? presenter.gl : glCanvas.getContext("webgl2", glOptions);
+if(presenter) {
+	window.__lwjglRenderSurface = presenter.surface;
+	window.__lwjglWorkerPresentationStats = presenter.stats;
+}
 
 window.__lwjglGraphicsInfo = (() => {
 	if(!glCtx) return null;
@@ -1284,6 +1296,11 @@ function ensureFramebufferSize()
 		return;
 	fbWidth = nextWidth;
 	fbHeight = nextHeight;
+	if(presenter)
+	{
+		if(presenter.surface.width !== nextWidth) presenter.surface.width = nextWidth;
+		if(presenter.surface.height !== nextHeight) presenter.surface.height = nextHeight;
+	}
 	// Resizing the presentation FBO is bridge bookkeeping, not an application
 	// texture bind. Preserve the desktop GL binding that Starsector expects to
 	// survive the resize; otherwise the next fixed-function quad samples texture
@@ -2532,6 +2549,7 @@ function Java_org_lwjgl_opengl_LinuxContextImplementation_nSwapBuffers()
 		}
 	}
 	presentMainFramebuffer();
+	if(presenter) presenter.present();
 	compatFinishFrame();
 	frameCount++;
 	if(frameLimit && frameCount >= frameLimit)
