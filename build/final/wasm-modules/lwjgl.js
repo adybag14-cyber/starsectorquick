@@ -517,7 +517,8 @@ function snapshotDepthState()
 		depthStateShadow = null;
 		return readDepthStateFromDriver();
 	}
-	if(depthStateShadow === null) depthStateShadow = readDepthStateFromDriver();
+	if(window.__sceneFlush && !flushedScene){glCtx.flush(); flushedScene=true;}
+    if(depthStateShadow === null) depthStateShadow = readDepthStateFromDriver();
 	else depthStateStats.hits++;
 	return { writeMask: depthStateShadow.writeMask, func: depthStateShadow.func, clearValue: depthStateShadow.clearValue };
 }
@@ -2382,10 +2383,40 @@ function Java_org_lwjgl_opengl_GL11_nglClear(lib, a, funcPtr)
 // synchronous. None is the existing path; no game draw or simulation is skipped.
 var campaignBoundaryStats = { flushes: 0, rafRequests: 0, rafCompleted: 0, timerFallbacks: 0 };
 if(typeof window !== "undefined") window.__lwjglCampaignBoundaryStats = campaignBoundaryStats;
+var queuedFence;
+var queueCounters = {};
+var flushedScene = false;
+function limitQueue()
+{
+    if(!queueCounters.issued)queueCounters = window.__queueCounters = { issued:0, delayed:0, timedOut:0, failed:0 };
+    var previous = queuedFence;
+    queuedFence = glCtx.fenceSync(glCtx.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    glCtx.flush();
+    queueCounters.issued++;
+    if(!previous) return;
+    var start = performance.now();
+    function ready(){
+        var status = glCtx.clientWaitSync(previous, 0, 0);
+        if(status === glCtx.TIMEOUT_EXPIRED && performance.now()-start < 250) return false;
+        if(status === glCtx.TIMEOUT_EXPIRED) queueCounters.timedOut++;
+        if(status === glCtx.WAIT_FAILED) queueCounters.failed++;
+        glCtx.deleteSync(previous);
+        return true;
+    }
+    if(ready()) return;
+    queueCounters.delayed++;
+    return new Promise(resolve=>{
+        function check(){if(ready()) resolve(); else setTimeout(check, 1);}
+        setTimeout(check, 0);
+    });
+}
 function campaignFrameBoundary()
 {
 	if(typeof window === "undefined" || window.__STARSECTOR_RUNTIME_STATE__?.state !== "campaign") return;
 	var mode = window.__LWJGL_CAMPAIGN_PACING__;
+    flushedScene = false;
+    if(mode==="queue")return limitQueue();
+    if(queuedFence){glCtx.deleteSync(queuedFence); queuedFence=null;}
 	if(mode === "flush")
 	{
 		glCtx.flush();
@@ -3478,7 +3509,7 @@ function uploadImmediateInterleaved(vertexCount)
 	var data = immediateModeData.interleavedBuf.subarray(0, floatCount);
 	var stride = 9 * 4;
 	glCtx.bindBuffer(glCtx.ARRAY_BUFFER, vertexBuffer);
-	glCtx.bufferData(glCtx.ARRAY_BUFFER, data, glCtx.STATIC_DRAW);
+	glCtx.bufferData(glCtx.ARRAY_BUFFER, data, typeof window !== "undefined" && window.__stream ? glCtx.STREAM_DRAW : glCtx.STATIC_DRAW);
 	if(immediatePointerLayoutDirty)
 	{
 		glCtx.vertexAttribPointer(vertexPosition, 3, glCtx.FLOAT, false, stride, 0);

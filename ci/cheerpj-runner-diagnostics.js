@@ -131,7 +131,8 @@ async function collectDiagnostics(page, context, outputDir) {
     if (process.env.STARSECTOR_RAF_PAIRED === 'true') {
       report.rafPaired = await require('./cheerpj-raf-paired').runRafPairedExperiment(page, out);
     }
-    if (process.env.STARSECTOR_DEPTH_PAIRED === 'true') {
+    if(process.env.STARSECTOR_SCREEN_QUEUE==='true') await require('./screen-queue').screen(page,out);
+    else if (process.env.STARSECTOR_DEPTH_PAIRED === 'true') {
       report.depthPaired = await require('./cheerpj-depth-paired').runDepthPairedExperiment(page, out);
     }
     if (process.env.STARSECTOR_VERTEX_ARRAY_PAIRED === 'true') {
