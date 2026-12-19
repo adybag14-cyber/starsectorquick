@@ -33,7 +33,7 @@ public final class GL11 {
     private static float savedListTexCoordS = 0.0f;
     private static float savedListTexCoordT = 0.0f;
     private static boolean compilingList = false;
-    private static final Set<Integer> liveTextureIds = new HashSet<Integer>();
+    private static boolean savedListRecording;
 
     // LWJGL_VERTEX_BATCH_V1: per-primitive fallback for startup and frames
     // where the browser has declined command batching.
@@ -86,6 +86,8 @@ public final class GL11 {
     private static final int CMD_SCALE = 14;
     private static final int CMD_CALL_LIST = 15;
     private static final int CMD_ALPHA_FUNC = 16;
+    private static final int CMD_COLOR_MASK = 17;
+    private static final int CMD_LINE_WIDTH = 18;
 
     // The browser consumes only the used prefix synchronously. Doubles represent
     // both every Java int (texture/list IDs included) and every float exactly.
@@ -294,9 +296,6 @@ public final class GL11 {
     static native boolean nglBegin(int p0, long p1);
 
     public static void glBindTexture(int p0, int p1) {
-        if (p1 > 0) {
-            liveTextureIds.add(Integer.valueOf(p1));
-        }
         if (recording) {
             int i = reserve(CMD_BIND_TEXTURE, 2);
             commands[i] = p0; commands[i + 1] = p1;
@@ -377,12 +376,18 @@ public final class GL11 {
     }
     static native void nglColor4ub(byte p0, byte p1, byte p2, byte p3, long p4);
 
-    public static void glColorMask(boolean p0, boolean p1, boolean p2, boolean p3) { flushVertexBatch();
+    public static void glColorMask(boolean p0, boolean p1, boolean p2, boolean p3) {
         if (!colorMaskLogged) {
             colorMaskLogged = true;
             System.out.println(
                     "Bridge GL11.glColorMask(" + p0 + ", " + p1 + ", " + p2 + ", " + p3 + ")");
         }
+        if (recording) {
+            commands[reserve(CMD_COLOR_MASK, 1)] =
+                    (p0 ? 1 : 0) | (p1 ? 2 : 0) | (p2 ? 4 : 0) | (p3 ? 8 : 0);
+            return;
+        }
+        flushVertexBatch();
         nglColorMask(p0, p1, p2, p3, 0L);
     }
     static native void nglColorMask(boolean p0, boolean p1, boolean p2, boolean p3, long p4);
@@ -392,19 +397,11 @@ public final class GL11 {
     public static void glColorPointer(int p0, boolean p1, int p2, ByteBuffer p3) { flushVertexBatch(); nglColorPointer(p0, p1 ? 5121 : 5120, p2, addr(p3), 0L); }
     static native void nglColorPointer(int p0, int p1, int p2, long p3, long p4);
 
-    public static void glDeleteTextures(int p0) {
-        liveTextureIds.remove(Integer.valueOf(p0));
-    }
-
-    public static void glDeleteTextures(IntBuffer p0) {
-        if (p0 == null) {
-            return;
-        }
-        IntBuffer dup = p0.duplicate();
-        while (dup.hasRemaining()) {
-            liveTextureIds.remove(Integer.valueOf(dup.get()));
-        }
-    }
+    // The browser bridge retains texture objects for the context lifetime.
+    // These entry points never released WebGL resources. Avoid maintaining a
+    // second, write-only Java registry on every sprite bind.
+    public static void glDeleteTextures(int p0) {}
+    public static void glDeleteTextures(IntBuffer p0) {}
 
     public static void glDisable(int p0) {
         if (!disableLogged) {
@@ -464,6 +461,8 @@ public final class GL11 {
             currentTexCoordS = savedListTexCoordS;
             currentTexCoordT = savedListTexCoordT;
             compilingList = false;
+            recording = savedListRecording;
+            savedListRecording = false;
         }
     }
     static native void nglEndList(long p0);
@@ -490,17 +489,11 @@ public final class GL11 {
         long ptr = addr(p0);
         if (ptr != 0L) {
             nglGenTextures(count, ptr, 0L);
-            IntBuffer dup = p0.duplicate();
-            while (dup.hasRemaining()) {
-                liveTextureIds.add(Integer.valueOf(dup.get()));
-            }
             return;
         }
         IntBuffer dup = p0.duplicate();
         while (dup.hasRemaining()) {
-            int id = nextTextureId++;
-            dup.put(id);
-            liveTextureIds.add(Integer.valueOf(id));
+            dup.put(nextTextureId++);
         }
     }
     static native void nglGenTextures(int p0, long p1, long p2);
@@ -546,7 +539,14 @@ public final class GL11 {
     }
     static native void nglLightfv(int p0, int p1, long p2, long p3);
 
-    public static void glLineWidth(float p0) { flushVertexBatch(); nglLineWidth(p0, 0L); }
+    public static void glLineWidth(float p0) {
+        if (recording) {
+            commands[reserve(CMD_LINE_WIDTH, 1)] = p0;
+            return;
+        }
+        flushVertexBatch();
+        nglLineWidth(p0, 0L);
+    }
     static native void nglLineWidth(float p0, long p1);
 
     public static void glLoadIdentity() { flushVertexBatch();
@@ -575,8 +575,9 @@ public final class GL11 {
         vertexBatchActive = false;
         savedListTexCoordS = currentTexCoordS;
         savedListTexCoordT = currentTexCoordT;
-        // List compilation stays scalar until the next clear. Lists may
-        // contain their own Begin/End and must never capture a transport call.
+        // A list must only capture scalar calls. Suspend the negotiated
+        // transport during compilation, then resume after the native EndList.
+        savedListRecording = recording;
         recording = false;
         compilingList = true;
         nglNewList(p0, p1, 0L);

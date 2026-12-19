@@ -13,7 +13,7 @@ public final class CommandBatchProbe {
     static void record(String name, Object... args) {
         out.print(name);
         for (Object value : args) {
-            out.print(" " + ((Number) value).doubleValue());
+            out.print(" " + (value instanceof Boolean ? value : ((Number) value).doubleValue()));
         }
         out.println();
     }
@@ -39,6 +39,10 @@ public final class CommandBatchProbe {
         GL11.glAlphaFunc(0x0204, 0.3f);
         GL11.glBindTexture(0x0de1, Integer.MAX_VALUE);
         GL11.glPushAttrib(0x4000);
+        for (int mask = 0; mask < 16; mask++) {
+            GL11.glColorMask((mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0);
+            GL11.glLineWidth(mask + .5f);
+        }
         GL11.glBegin(7);
         for (int i = 0; i < 4100; i++) {
             if (i % 11 == 0) GL11.glColor4ub((byte) i, (byte) 90, (byte) 33, (byte) 224);
@@ -55,11 +59,18 @@ public final class CommandBatchProbe {
         GL11.glIsEnabled(0x0be2);
         GL11.glColor4f(-0f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY);
         GL11.glNewList(3, 0x1300);
+        GL11.glColorMask(true, false, true, false);
+        GL11.glLineWidth(1.25f);
         GL11.glBegin(0);
         GL11.glVertex2f(1, 2);
         GL11.glEnd();
         GL11.glEndList();
         GL11.glCallList(3);
+        GL11.glColorMask(false, true, false, true);
+        GL11.glLineWidth(1.75f);
+        GL11.glBegin(0);
+        GL11.glVertex2f(3, 4);
+        GL11.glEnd();
         GL11.glClear(0x4000);
         GL11.glBegin(4);
         GL11.glVertex2f(8, 9);

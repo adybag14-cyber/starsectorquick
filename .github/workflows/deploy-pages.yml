@@ -196,10 +196,10 @@ jobs:
               fi
             done
           }
-          check_setting data/config/settings.json '"devMode":true' '"enableMemoryLeakChecking":false'
-          check_setting resources/settings.json '"devMode":true'
-          check_setting starsector/starsector/data/config/settings.json '"devMode":true' '"enableMemoryLeakChecking":false'
-          check_setting starsector/starsector/settings.json '"devMode":true'
+          check_setting data/config/settings.json '"devMode":true' '"enableMemoryLeakChecking":false' '"fps":80'
+          check_setting resources/settings.json '"devMode":true' '"fps":80'
+          check_setting starsector/starsector/data/config/settings.json '"devMode":true' '"enableMemoryLeakChecking":false' '"fps":80'
+          check_setting starsector/starsector/settings.json '"devMode":true' '"fps":80'
           check_setting build/final/wasm-modules/lwjgl.js 'LWJGL_FRAME_TIMING_RING_V1' '__lwjglRefreshPresentationStats'
           check_setting gwt/gwt-runtime-profile.json '"runtime":"gwt"' '"sourceSha":"'"${SOURCE_SHA}"'"'
 

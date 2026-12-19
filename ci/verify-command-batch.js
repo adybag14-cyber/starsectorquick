@@ -12,7 +12,7 @@ const [scalar, batched] = fs.readFileSync(process.argv[2], 'utf8').trim().split(
 function parse(lines) {
   return lines.split(/\r?\n/).map(line => {
     const [name, ...values] = line.split(' ');
-    return [name, ...values.map(Number)];
+    return [name, ...values.map(value => value === 'true' ? true : value === 'false' ? false : Number(value))];
   });
 }
 const expected = parse(scalar);
@@ -30,7 +30,18 @@ for (const [name] of expected) {
 vm.runInContext(source.slice(start, end), context);
 const submit = context.Java_org_lwjgl_opengl_GL11_nglSubmitCommands;
 const storage = new Float64Array(8192);
-for (const row of parse(batched)) {
+const rows = parse(batched);
+const startList = rows.findIndex(row => row[0] === 'nglNewList');
+const endList = rows.findIndex(row => row[0] === 'nglEndList');
+assert.ok(startList >= 0 && endList > startList);
+assert.ok(rows.slice(startList, endList).every(row => row[0] !== 'batch'));
+for (const name of ['nglColorMask', 'nglLineWidth']) {
+  const direct = rows.filter(row => row[0] === name);
+  assert.equal(direct.length, 1, name + ' should only cross individually during list compilation');
+  assert.ok(rows.indexOf(direct[0]) > startList && rows.indexOf(direct[0]) < endList);
+}
+assert.equal(rows[endList + 1][0], 'batch', 'resume the negotiated transport immediately after list compilation');
+for (const row of rows) {
   if (row[0] !== 'batch') { actual.push(row); continue; }
   storage.fill(NaN);
   storage.set(row.slice(1));
@@ -38,7 +49,7 @@ for (const row of parse(batched)) {
 }
 assert.equal(actual.length, expected.length);
 for (let i = 0; i < expected.length; i++) assert.deepEqual(actual[i], expected[i], 'command ' + i);
-assert.equal(context.commandBatchStats.vertices, 4103);
+assert.equal(context.commandBatchStats.vertices, 4104);
 assert.ok(context.commandBatchStats.calls > 3);
 for (const [data, count] of [[storage, 8193], [storage, 0], [storage, 1.5],
     [new Float32Array(4), 1], [Float64Array.of(1), 1], [Float64Array.of(300), 1]]) {

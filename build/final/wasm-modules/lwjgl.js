@@ -801,7 +801,9 @@ var frameCount = 0;
 // LWJGL_FRAME_TIMING_RING_V1: capture frame intervals without allocating or
 // sorting in the swap-buffer hot path. Tail/jitter statistics are calculated
 // only when the launcher or a verifier explicitly asks for a snapshot.
-var presentationTargetFps = 60;
+// Keep the pacing budget in sync with the game's settings.json limit.
+// Actual FPS is always measured from completed swap intervals.
+var presentationTargetFps = 80;
 var presentationStats = {
 	swapCount: 0,
 	scissorProtectedPresents: 0,
@@ -3313,7 +3315,7 @@ function Java_org_lwjgl_opengl_GL11_nglTexCoord2f(lib, x, y, funcPtr)
 var commandBatchStats = { calls: 0, commands: 0, vertices: 0 };
 if(typeof window !== "undefined") window.__lwjglCommandBatchStats = commandBatchStats;
 // Widths include the opcode. Never consume the unused tail of the staging array.
-var commandWidths = [0, 6, 2, 1, 5, 4, 2, 2, 3, 3, 1, 1, 4, 5, 4, 2, 3];
+var commandWidths = [0, 6, 2, 1, 5, 4, 2, 2, 3, 3, 1, 1, 4, 5, 4, 2, 3, 2, 2];
 function Java_org_lwjgl_opengl_GL11_nglSubmitCommands(lib, data, count)
 {
 	if(curList || !(data instanceof Float64Array) || !Number.isInteger(count) ||
@@ -3347,6 +3349,11 @@ function Java_org_lwjgl_opengl_GL11_nglSubmitCommands(lib, data, count)
 		case 14: Java_org_lwjgl_opengl_GL11_nglScalef(lib, data[i + 1], data[i + 2], data[i + 3], 0); break;
 		case 15: Java_org_lwjgl_opengl_GL11_nglCallList(lib, data[i + 1], 0); break;
 		case 16: Java_org_lwjgl_opengl_GL11_nglAlphaFunc(lib, data[i + 1], data[i + 2], 0); break;
+		case 17:
+			var mask = data[i + 1];
+			Java_org_lwjgl_opengl_GL11_nglColorMask(lib, !!(mask & 1), !!(mask & 2), !!(mask & 4), !!(mask & 8), 0);
+			break;
+		case 18: Java_org_lwjgl_opengl_GL11_nglLineWidth(lib, data[i + 1], 0); break;
 		}
 		commands++;
 	}
