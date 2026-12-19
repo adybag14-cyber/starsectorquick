@@ -2,11 +2,14 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 import com.thoughtworks.xstream.XStream;
 import com.thoughtworks.xstream.core.util.Fields;
@@ -61,6 +64,10 @@ public final class VerifyJava17XStreamCompat {
         verifyFieldReads(values);
 
         final XStream xstream = new XStream(new StaxDriver());
+        XStream.setupDefaultSecurity(xstream);
+        xstream.allowTypes(new Class[] {ReverseOrder.class});
+        verifySortedCollections(xstream, null);
+        verifySortedCollections(xstream, new ReverseOrder());
         final String populatedSetXml = xstream.toXML(EnumSet.of(Example.A, Example.C));
         final String emptySetXml = xstream.toXML(emptySet);
 
@@ -92,6 +99,42 @@ public final class VerifyJava17XStreamCompat {
         }
         System.out.println("graph-xml-sha256=" + sha256(graphXml));
         System.out.println("VerifyJava17XStreamCompat: OK");
+    }
+
+    private static final class ReverseOrder implements Comparator<String> {
+        public int compare(String left, String right) {
+            return right.compareTo(left);
+        }
+    }
+
+    private static void verifySortedCollections(XStream xstream, Comparator<String> order) {
+        TreeSet<String> set = new TreeSet<>(order);
+        TreeMap<String, Object> map = new TreeMap<>(order);
+        List<Object> graph = new ArrayList<>();
+        graph.add(set);
+        graph.add(map);
+        graph.add(new TreeSet<String>(order));
+        graph.add(new TreeMap<String, String>(order));
+        set.add("alpha");
+        set.add("omega");
+        map.put("first", set);
+        map.put("second", set);
+
+        List<?> restored = (List<?>) xstream.fromXML(xstream.toXML(graph));
+        TreeSet<?> restoredSet = (TreeSet<?>) restored.get(0);
+        TreeMap<?, ?> restoredMap = (TreeMap<?, ?>) restored.get(1);
+        requireSame("set contents", set, restoredSet);
+        requireSame("set order", set.first(), restoredSet.first());
+        requireSame("map order", map.firstKey(), restoredMap.firstKey());
+        TreeSet<?> emptySet = (TreeSet<?>) restored.get(2);
+        TreeMap<?, ?> emptyMap = (TreeMap<?, ?>) restored.get(3);
+        requireSame("empty set", graph.get(2), emptySet);
+        requireSame("empty map", graph.get(3), emptyMap);
+        requireSame("empty set comparator", order != null, emptySet.comparator() instanceof ReverseOrder);
+        requireSame("empty map comparator", order != null, emptyMap.comparator() instanceof ReverseOrder);
+        if (restoredMap.get("first") != restoredSet || restoredMap.get("second") != restoredSet) {
+            throw new AssertionError("lost shared TreeSet in saved graph");
+        }
     }
 
     private static void verifyFieldReads(final Values values) throws Exception {

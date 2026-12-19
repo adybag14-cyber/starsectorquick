@@ -12,6 +12,10 @@ package com.thoughtworks.xstream.core.util;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.Comparator;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 import com.thoughtworks.xstream.converters.reflection.ObjectAccessException;
 
@@ -48,7 +52,13 @@ public class Fields {
                 try {
                     field.setAccessible(true);
                 } catch (final RuntimeException inaccessibleOnJava9Plus) {
-                    if (UNSAFE == null) {
+                    // XStream 1.4.10's sorted converters call Field.get/set directly,
+                    // bypassing our read/write helpers. A null lookup selects their
+                    // public TreeSet.addAll and TreeMap.putAll paths.
+                    final boolean needsDirectAccess = !isStatic
+                            && ((definedIn == TreeSet.class && fieldType == SortedMap.class)
+                                || (definedIn == TreeMap.class && fieldType == Comparator.class));
+                    if (UNSAFE == null || needsDirectAccess) {
                         field = null;
                     }
                 }
