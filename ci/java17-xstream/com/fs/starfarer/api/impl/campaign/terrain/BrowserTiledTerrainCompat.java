@@ -23,6 +23,17 @@ public final class BrowserTiledTerrainCompat {
     private BrowserTiledTerrainCompat() {
     }
 
+    // CheerpJ 4.3 can move a multidimensional allocation into the hot
+    // decoding loop, discarding the previous cells on every iteration.
+    // Allocate each column explicitly before unpacking either grid format.
+    static int[][] allocateTiles(int width, int height) {
+        final int[][] tiles = new int[width][];
+        for (int x = 0; x < width; x++) {
+            tiles[x] = new int[height];
+        }
+        return tiles;
+    }
+
     public static java.lang.String encodeTilesFast(int[][] tiles) {
         if (tiles == null || tiles.length == 0 || tiles[0] == null) {
             return BaseTiledTerrain.encodeTiles(tiles);
@@ -57,7 +68,7 @@ public final class BrowserTiledTerrainCompat {
                     "Browser tiled-terrain payload size mismatch expected=" + expectedLong
                             + " actual=" + encoded.length());
         }
-        int[][] tiles = new int[width][height];
+        int[][] tiles = allocateTiles(width, height);
         int index = PREFIX.length();
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
@@ -88,7 +99,7 @@ public final class BrowserTiledTerrainCompat {
         final int expectedRawBytes = (total + 7) >>> 3;
         final byte[] raw = decodeStockChunkedBytes(encoded, expectedRawBytes);
 
-        final int[][] tiles = new int[width][height];
+        final int[][] tiles = allocateTiles(width, height);
         for (int index = 0; index < total; index++) {
             final int value = raw[index >>> 3] & 0xff;
             final int mask = 1 << (7 - (index & 7));

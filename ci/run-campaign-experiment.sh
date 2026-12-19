@@ -936,6 +936,14 @@ for _ in {1..30}; do
 done
 curl -fsS -H 'Range: bytes=0-0' http://127.0.0.1:8000/launch.html >/dev/null
 
+if [[ "$NAME" == "campaign-direct-main-thread-java17" ]]; then
+  # The hot-loop regression only appears in CheerpJ's compiled code.
+  javac -encoding UTF-8 --release 8 -cp "jars/fixer_patch.jar:$CP" \
+    -d .ci-build/verify-browser-tiled-terrain ci/VerifyBrowserSaveGrids.java
+  jar cf .ci-build/save-grids.jar -C .ci-build/verify-browser-tiled-terrain VerifyBrowserSaveGrids.class
+  timeout 120s node ci/verify-browser-save-grids.js
+fi
+
 # The stock ResourceLoaderState can legitimately take several minutes under
 # headless CheerpJ while Java source/rules and restored graphics are decoded.
 # Do not terminate the run before the campaign bootstrap has had a chance to run.

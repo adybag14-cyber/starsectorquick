@@ -25,7 +25,7 @@ public final class BrowserHyperspaceAutomatonCompat {
         final byte[] raw = BrowserTiledTerrainCompat.decodeStockChunkedBytes(
                 encoded, expectedRawBytes);
 
-        final int[][] tiles = new int[width][height];
+        final int[][] tiles = BrowserTiledTerrainCompat.allocateTiles(width, height);
         for (int index = 0; index < total; index++) {
             final int value = raw[index >>> 2] & 0xff;
             final int shift = (3 - (index & 3)) << 1;
