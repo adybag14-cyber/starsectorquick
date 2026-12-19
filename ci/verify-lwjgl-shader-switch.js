@@ -24,6 +24,8 @@ async function main() {
       const fixture = new Function('glCtx', 'reference', production + `
         if (alphaDraw === plainDraw) throw Error('fast shader did not link');
         if (reference) plainDraw = alphaDraw;
+        window.__split = !reference;
+        if (texturedDraw === plainDraw || solidDraw === plainDraw) throw Error("specialized shader missing");
         const assert = value => { if (!value) throw Error('draw invariant'); };
         const identity = () => new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
         const modelViewMatrixStack=[identity()], projMatrixStack=[identity()], textureMatrixStack=[identity()];
@@ -57,7 +59,7 @@ async function main() {
             glCtx.clearColor(.1,.2,.3,1); glCtx.clear(glCtx.COLOR_BUFFER_BIT);
             drawArraysImpl(glCtx.TRIANGLES,0,3);
             drawArraysImpl(glCtx.POINTS,0,3);
-            if(!reference && activeDraw !== (enabled && func!==519 ? alphaDraw : plainDraw))
+            if(!reference && activeDraw !== (enabled && func!==519 ? alphaDraw : textured ? texturedDraw : solidDraw))
               throw Error('incorrect shader selected');
             const pixels=new Uint8Array(32*32*4);
             glCtx.readPixels(0,0,32,32,glCtx.RGBA,glCtx.UNSIGNED_BYTE,pixels);

@@ -247,7 +247,11 @@ var fragmentShaderSrc = `
 	}
 	void main() {
 		vec4 fragment = vColor;
+#ifdef TEXTURED_ONLY
+		fragment *= texture2D(uSampler, vTexCoord);
+#elif !defined(SOLID_ONLY)
 		if(uTextureMask > 0.5) fragment *= texture2D(uSampler, vTexCoord);
+#endif
 #ifndef LWJGL_NO_ALPHA_TEST
 		if(!alphaTestPass(fragment.a)) discard;
 #endif
@@ -355,6 +359,15 @@ var plainDraw = alphaDraw;
 if(glCtx.getProgramParameter(plainProgram, glCtx.LINK_STATUS)) plainDraw = drawUniforms(plainProgram);
 else glCtx.deleteProgram(plainProgram);
 if(window.__lwjglGraphicsInfo) window.__lwjglGraphicsInfo.noAlphaTestProgramLinked = plainDraw !== alphaDraw;
+function linkVariant(name)
+{
+	var p = createDrawProgram("#define LWJGL_NO_ALPHA_TEST\n#define " + name + "\n" + fragmentShaderSrc);
+	if(glCtx.getProgramParameter(p, glCtx.LINK_STATUS)) return drawUniforms(p);
+	glCtx.deleteProgram(p);
+	return plainDraw;
+}
+var texturedDraw = linkVariant("TEXTURED_ONLY");
+var solidDraw = linkVariant("SOLID_ONLY");
 var activeDraw = alphaDraw;
 var drawProgramDirty = true;
 var mvLocation = activeDraw.modelView;
@@ -379,6 +392,8 @@ function syncAlphaTestUniforms()
 function selectDrawProgram()
 {
 	var selected = alphaTestState.enabled && alphaTestState.func !== 0x0207 ? alphaDraw : plainDraw;
+	if(selected === plainDraw && plainDraw !== alphaDraw && window.__split)
+		selected = texture2DEnabled ? texturedDraw : solidDraw;
 	if(selected !== activeDraw)
 	{
 		glCtx.useProgram(selected.program);
@@ -405,6 +420,7 @@ function setTexture2DEnabled(enabled)
 	enabled = !!enabled;
 	if(enabled === texture2DEnabled) return;
 	texture2DEnabled = enabled;
+	drawProgramDirty = true;
 	glCtx.uniform1f(texMaskLocation, texture2DEnabled ? 1 : 0);
 }
 function getCompatEnableState(cap)
@@ -1598,6 +1614,7 @@ function ensureQuadIndexCapacity(vertexCount)
 function drawArraysImpl(mode, first, count)
 {
 	if(drawProgramDirty) selectDrawProgram();
+	if(typeof window !== "undefined" && window.__splitStats && (activeDraw === texturedDraw || activeDraw === solidDraw)) window.__splitStats.draws++;
 	// LWJGL_TEXTURE_MATRIX_COMPAT_V1: fixed-function OpenGL transforms texture
 	// coordinates independently from model/view and projection coordinates.
 	if(modelViewMatrixUniformDirty)
@@ -2375,6 +2392,8 @@ function Java_org_lwjgl_opengl_GL11_nglClear(lib, a, funcPtr)
 		if(compatDrawDiagnostics.currentClears.length > 32) compatDrawDiagnostics.currentClears.shift();
 	}
 	glCtx.clear(a);
+	drawProgramDirty = true;
+	if(!window.__splitStats) window.__splitStats = { draws: 0 };
 	return window.__STARSECTOR_RUNTIME_STATE__?.state === "campaign" &&
 		window.__LWJGL_COMMAND_BATCH__ !== false && window.__LWJGL_VERTEX_BATCH__ === true;
 }
@@ -3533,7 +3552,9 @@ function uploadImmediateInterleaved(vertexCount)
 	// Immediate data is consumed once, then replaced. Use the WebGL2 range
 	// overload to avoid allocating a subarray per draw. A zero length means
 	// "to the end" in that overload, so explicitly allocate an empty store.
-	if(floatCount === 0) glCtx.bufferData(glCtx.ARRAY_BUFFER, 0, glCtx.STREAM_DRAW);
+	if(typeof window !== "undefined" && window.__testStatic)
+		glCtx.bufferData(glCtx.ARRAY_BUFFER, data.subarray(0, floatCount), glCtx.STATIC_DRAW);
+	else if(floatCount === 0) glCtx.bufferData(glCtx.ARRAY_BUFFER, 0, glCtx.STREAM_DRAW);
 	else glCtx.bufferData(glCtx.ARRAY_BUFFER, data, glCtx.STREAM_DRAW, 0, floatCount);
 	if(immediatePointerLayoutDirty)
 	{
