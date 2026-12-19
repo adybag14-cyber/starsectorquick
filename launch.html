@@ -1895,6 +1895,14 @@
         });
 
         const launchParams = new URLSearchParams(window.location.search);
+        if (launchParams.get('continue') === '1') {
+            // Keep this choice across a worker update/reload. Never clear the
+            // mounted saves or create a replacement campaign on a failed load.
+            window.__STARSECTOR_SKIP_CHEERPJ_STORAGE_RESET__ = true;
+            window.__STARSECTOR_AUTO_CAMPAIGN_MODE__ = 'continue_direct';
+            window.__STARSECTOR_BROWSER_TUTORIAL__ = false;
+            document.getElementById('startBtn').textContent = 'CONTINUE CAMPAIGN';
+        }
         const shouldAutostart = launchParams.get('manual') !== '1' && launchParams.get('autostart') === '1';
         if (shouldAutostart) {
             setTimeout(() => {

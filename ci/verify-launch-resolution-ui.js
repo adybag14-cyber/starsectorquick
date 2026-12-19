@@ -88,6 +88,18 @@ const { chromium } = require('playwright');
   assert.ok(canvas.cssWidth < canvas.width && canvas.scale > 0 && canvas.scale < 1, JSON.stringify(canvas));
   assert.ok(Math.abs((canvas.cssWidth / canvas.cssHeight) - (16 / 9)) < 0.01, JSON.stringify(canvas));
 
+  await page.goto(`${testUrl}?manual=1&continue=1`, { waitUntil: 'domcontentloaded' });
+  await page.reload();
+  assert.equal(await page.locator('#startBtn').innerText(), 'CONTINUE CAMPAIGN');
+  assert.deepStrictEqual(await page.evaluate(() => [
+    window.__STARSECTOR_AUTO_CAMPAIGN_MODE__,
+    window.__STARSECTOR_SKIP_CHEERPJ_STORAGE_RESET__,
+    window.__STARSECTOR_BROWSER_TUTORIAL__,
+  ]), ['continue_direct', true, false], 'Continue preserves saves and never falls back to a new game');
+  await page.goto(`${testUrl}?manual=1`, { waitUntil: 'domcontentloaded' });
+  assert.equal(await page.locator('#startBtn').innerText(), 'LAUNCH STARSECTOR');
+  assert.equal(await page.evaluate(() => window.__STARSECTOR_AUTO_CAMPAIGN_MODE__), undefined);
+
   await browser.close();
   console.log(`verify-launch-resolution-ui: OK target=${testUrl} 1920x1080 internal, fitted CSS ${Math.round(canvas.cssWidth)}x${Math.round(canvas.cssHeight)}, custom persistence 1500x844`);
 })().catch(err => { console.error(err); process.exit(1); });
