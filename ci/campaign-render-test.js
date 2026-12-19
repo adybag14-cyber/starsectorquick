@@ -1257,12 +1257,13 @@ ${fallback}`);
     nativeStats: window.__lwjglNativeStats || null,
     presentationStats: window.__lwjglPresentationStats || null,
     compatDrawDiagnostics: window.__lwjglCompatDrawDiagnostics || null,
+    workerPresentation: window.__lwjglWorkerPresentationStats || null,
     inputStats: window.__lwjglInputStats || null,
     bootTiming: window.__STARSECTOR_BOOT_TIMING__ || null,
     webglState: (() => {
       if (window.__lwjglGraphicsInfo) return window.__lwjglGraphicsInfo;
       const canvas = window.lwjglCanvasElement || document.getElementById('lwjglCanvas') || document.querySelector('#game-container canvas');
-      const gl = canvas && canvas.getContext('webgl2');
+      const gl = canvas && (window.__lwjglRenderSurface || canvas).getContext('webgl2');
       if (!gl) return null;
       try {
         return {

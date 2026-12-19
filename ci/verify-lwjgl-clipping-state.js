@@ -38,7 +38,7 @@ const { chromium } = require('playwright');
       const texCoordData={enabled:true},textureObjects={};let boundTexture2DId=0;const texCoord=0;
       function syncAlphaTestUniforms(){} function setTexture2DEnabled(v){texture2DEnabled=!!v;}
       function applyCurrentColorAttrib(){}
-      const verboseLog=false,presentationReadbackDiagnostics=false;
+      const presenter=null,verboseLog=false,presentationReadbackDiagnostics=false;
       const presentationStats={swapCount:0,scissorProtectedPresents:0,samples:[]};let frameCount=0,frameLimit=0;
       const fbWidth=32,fbHeight=32;
       const mainFb=glCtx.createFramebuffer();glCtx.bindFramebuffer(glCtx.FRAMEBUFFER,mainFb);
