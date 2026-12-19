@@ -5,6 +5,8 @@ on:
     branches: [feature/starsector-webgl-integration]
     paths:
       - build/final/wasm-modules/lwjgl.js
+      - build/final/wasm-modules/lwjgl-present*.js
+      - ci/verify-lwjgl-presenter.js
       - bridge_src/org/lwjgl/opengl/GL11.java
       - ci/*vertex-batch*
       - ci/VertexBatchJavaProbe.java
@@ -56,6 +58,7 @@ jobs:
         run: |
           node ci/verify-lwjgl-color-attrib-cache.js
           node ci/verify-lwjgl-clipping-state.js
+          node ci/verify-lwjgl-presenter.js
           node ci/verify-lwjgl-depth-state.js
           node ci/verify-lwjgl-matrix-reuse.js
           node ci/verify-lwjgl-shader-switch.js

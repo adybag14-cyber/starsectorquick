@@ -17,7 +17,7 @@ async function collectStallAttribution(page,context,out,durationMs=12000){
       const canvas=document.getElementById('lwjglCanvas');
       if(!canvas)throw new Error('No real game canvas');
       if(window.__starsectorStallAttribution)throw new Error('Attribution already installed');
-      const gl=canvas.getContext('webgl2');
+      const gl=(window.__lwjglRenderSurface || canvas).getContext('webgl2');
       const methods=['getParameter','isEnabled','bufferData','bufferSubData','drawArrays','drawElements','blitFramebuffer',
         'bindFramebuffer','bindBuffer','bindTexture','enable','disable','uniformMatrix4fv','uniform1f','vertexAttribPointer',
         'enableVertexAttribArray','disableVertexAttribArray','clear','flush','finish','getError','readPixels'];

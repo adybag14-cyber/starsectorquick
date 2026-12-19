@@ -1,4 +1,4 @@
-const ALIAS_WORKER_VERSION = '20261219-frame80-v1';
+const ALIAS_WORKER_VERSION = '20261219-present-v1';
 const PROJECT_PREFIX = '/starsectorquick/';
 const CONTENT_RUNTIME_PREFIX = `${PROJECT_PREFIX}starsector/starsector/`;
 const LEGACY_REWRITES = [

@@ -27,6 +27,8 @@ REQUIRED_FILES = {
     "launch.html",
     "starsectorquick-sw.js",
     "build/final/wasm-modules/lwjgl.js",
+    "build/final/wasm-modules/lwjgl-presenter.js",
+    "build/final/wasm-modules/lwjgl-present-worker.js",
     "data/config/settings.json",
     "resources/settings.json",
     "starsector/starsector/data/config/settings.json",
