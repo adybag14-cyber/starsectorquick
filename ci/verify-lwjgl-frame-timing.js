@@ -1,6 +1,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const vm = require('vm');
+const path = require('node:path');
 
 const sourcePath = process.argv[2] || 'build/final/wasm-modules/lwjgl.js';
 const source = fs.readFileSync(sourcePath, 'utf8');
@@ -35,7 +36,15 @@ const context = vm.createContext({
 });
 vm.runInContext(section, context, { filename: sourcePath });
 
-assert.strictEqual(context.window.__lwjglPresentationStats.targetFps, 60);
+const target = context.window.__lwjglPresentationStats.targetFps;
+assert.strictEqual(target, 80);
+assert.strictEqual(context.window.__lwjglPresentationStats.targetFrameMs, 12.5);
+for (const file of ['data/config/settings.json', 'resources/settings.json',
+    'starsector/starsector/data/config/settings.json', 'starsector/starsector/settings.json']) {
+  const matches = [...fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8').matchAll(/^\s*"fps"\s*:\s*(\d+)\s*,/gm)];
+  assert.equal(matches.length, 1, file + ' must set a unique frame limit');
+  assert.equal(Number(matches[0][1]), target, file + ' disagrees with the presentation budget');
+}
 assert.strictEqual(typeof context.window.__lwjglRefreshPresentationStats, 'function');
 assert.strictEqual(typeof context.window.__lwjglResetPresentationTimingWindow, 'function');
 
@@ -57,8 +66,9 @@ assert.strictEqual(stats.frameMaxMs, 50);
 assert.strictEqual(stats.frameJitterP95Ms, 33);
 assert.strictEqual(stats.recentLongFrameCount, 1);
 assert.strictEqual(stats.longFrameCount, 1);
-assert.strictEqual(stats.recentDroppedFrameEstimate, 2);
-assert.strictEqual(stats.droppedFrameEstimate, 2);
+// The 50 ms interval spans four 12.5 ms budgets.
+assert.strictEqual(stats.recentDroppedFrameEstimate, 3);
+assert.strictEqual(stats.droppedFrameEstimate, 3);
 
 context.window.__lwjglResetPresentationTimingWindow();
 assert.strictEqual(stats.frameSampleCount, 0);

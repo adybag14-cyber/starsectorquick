@@ -1168,7 +1168,12 @@ ${fallback}`);
       if (typeof window.__lwjglResetPresentationTimingWindow === 'function') {
         window.__lwjglResetPresentationTimingWindow();
       }
-      return { ...(window.__lwjglPresentationStats || {}), commandBatch: { ...window.__lwjglCommandBatchStats } };
+      return {
+        ...window.__lwjglPresentationStats,
+        commandBatch: { ...window.__lwjglCommandBatchStats },
+        depth: { ...window.__lwjglDepthStateStats },
+        arrays: { ...window.__lwjglVertexArrayStats },
+      };
     });
     const started = Date.now();
     await page.keyboard.down('w');
@@ -1179,7 +1184,12 @@ ${fallback}`);
       if (typeof window.__lwjglRefreshPresentationStats === 'function') {
         window.__lwjglRefreshPresentationStats();
       }
-      return { ...(window.__lwjglPresentationStats || {}), commandBatch: { ...window.__lwjglCommandBatchStats } };
+      return {
+        ...window.__lwjglPresentationStats,
+        commandBatch: { ...window.__lwjglCommandBatchStats },
+        depth: { ...window.__lwjglDepthStateStats },
+        arrays: { ...window.__lwjglVertexArrayStats },
+      };
     });
     gameplayPerformance = {
       durationMs: Date.now() - started,
@@ -1187,8 +1197,8 @@ ${fallback}`);
       recentFps: Number(perfAfter.recentFps || 0),
       recentFrameMs: Number(perfAfter.recentFrameMs || 0),
       frameSampleCount: Number(perfAfter.frameSampleCount || 0),
-      targetFps: Number(perfAfter.targetFps || 60),
-      targetFrameMs: Number(perfAfter.targetFrameMs || (1000 / 60)),
+      targetFps: Number(perfAfter.targetFps || 80),
+      targetFrameMs: Number(perfAfter.targetFrameMs || (1000 / 80)),
       frameP50Ms: Number(perfAfter.frameP50Ms || 0),
       frameP95Ms: Number(perfAfter.frameP95Ms || 0),
       frameP99Ms: Number(perfAfter.frameP99Ms || 0),
@@ -1201,6 +1211,9 @@ ${fallback}`);
       recentDroppedFrameEstimate: Number(perfAfter.recentDroppedFrameEstimate || 0),
       droppedFrameEstimateDelta: Number(perfAfter.droppedFrameEstimate || 0) - Number(perfBefore.droppedFrameEstimate || 0),
       webglDrawDelta: Number(perfAfter.webglDrawCalls || 0) - Number(perfBefore.webglDrawCalls || 0),
+      depthDriverReadsDelta: Number(perfAfter.depth.driverReads || 0) - Number(perfBefore.depth.driverReads || 0),
+      depthCacheHitsDelta: Number(perfAfter.depth.hits || 0) - Number(perfBefore.depth.hits || 0),
+      coalescedArrayWritesDelta: Number(perfAfter.arrays.coalesced || 0) - Number(perfBefore.arrays.coalesced || 0),
       commandBatchCallsDelta: Number(perfAfter.commandBatch.calls || 0) - Number(perfBefore.commandBatch.calls || 0),
       batchedCommandsDelta: Number(perfAfter.commandBatch.commands || 0) - Number(perfBefore.commandBatch.commands || 0),
       commandVerticesDelta: Number(perfAfter.commandBatch.vertices || 0) - Number(perfBefore.commandBatch.vertices || 0),

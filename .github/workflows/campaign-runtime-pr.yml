@@ -104,7 +104,7 @@ jobs:
           fail-on-cache-miss: true
       - name: Build and verify campaign-direct-main-thread-java17
         env:
-          # Qualification uses public renderer defaults, including depth cache off.
+          # Qualification uses public defaults, including adaptive depth-state caching.
           # The bounded upload/draw tracer is opt-in; sampling texture payloads
           # distorts timings and remains outside the final pacing gate.
           EXPERIMENT_CONFIG: '{}'
