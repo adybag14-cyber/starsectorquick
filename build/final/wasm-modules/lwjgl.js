@@ -1595,7 +1595,7 @@ function ensureQuadIndexCapacity(vertexCount)
 	quadIndexVertexCapacity = capacity;
 	presentationStats.quadIndexBufferUploads++;
 }
-function drawArraysImpl(mode, first, count)
+function drawArraysImpl(mode, first, count, base)
 {
 	if(drawProgramDirty) selectDrawProgram();
 	// LWJGL_TEXTURE_MATRIX_COMPAT_V1: fixed-function OpenGL transforms texture
@@ -1618,6 +1618,7 @@ function drawArraysImpl(mode, first, count)
 	// Client-array upload/capture currently assumes first==0. Preserve that
 	// established contract rather than pretending a non-zero base vertex is safe.
 	assert(first == 0);
+	if(base) first = base;
 	if(detailedDrawTelemetryEnabled) presentationStats.legacyDrawCalls++;
 	if(mode == 7/*QUADS*/ && (count % 4) == 0)
 	{
@@ -1625,14 +1626,14 @@ function drawArraysImpl(mode, first, count)
 		if(quadCount <= 1)
 		{
 			// A single quad already costs one WebGL draw; avoid index-buffer work.
-			glCtx.drawArrays(glCtx.TRIANGLE_FAN, 0, count);
+			glCtx.drawArrays(glCtx.TRIANGLE_FAN, first, count);
 			if(detailedDrawTelemetryEnabled) presentationStats.webglDrawCalls++;
 		}
 		else
 		{
-			ensureQuadIndexCapacity(count);
+			ensureQuadIndexCapacity(first + count);
 			glCtx.bindBuffer(glCtx.ELEMENT_ARRAY_BUFFER, quadIndexBuffer);
-			glCtx.drawElements(glCtx.TRIANGLES, quadCount * 6, glCtx.UNSIGNED_INT, 0);
+			glCtx.drawElements(glCtx.TRIANGLES, quadCount * 6, glCtx.UNSIGNED_INT, first * 6);
 			if(detailedDrawTelemetryEnabled) presentationStats.webglDrawCalls++;
 			if(detailedDrawTelemetryEnabled)
 			{
@@ -3314,12 +3315,66 @@ var commandBatchStats = { calls: 0, commands: 0, vertices: 0 };
 if(typeof window !== "undefined") window.__lwjglCommandBatchStats = commandBatchStats;
 // Widths include the opcode. Never consume the unused tail of the staging array.
 var commandWidths = [0, 6, 2, 1, 5, 4, 2, 2, 3, 3, 1, 1, 4, 5, 4, 2, 3];
+// Prepack only complete primitives inside one ordered message. A list may
+// change current color or submit its own geometry, so it is always a barrier.
+// A one-vertex primitive costs at least nine message slots including Begin
+// and End. The 4096-vertex bound includes padding to four-vertex boundaries.
+var groupStats = { uploads: 0, draws: 0, vertices: 0 };
+if(typeof window !== "undefined") window.__lwjglGroupStats = groupStats;
+var sharedUpload = { data: null, end: 0, first: 0, length: 0 };
+function prepareSharedUpload(data, start, count)
+{
+	var out = sharedUpload.data;
+	if(!out) sharedUpload.data = out = new Float32Array(4096 * 9);
+	var c = immediateModeData.currentColor;
+	var r = c[0], g = c[1], b = c[2], a = c[3];
+	var n = 0, draws = 0, inside = false, end = start, length = 0;
+	for(var i = start; i < count;)
+	{
+		var op = data[i], width = commandWidths[op];
+		if(!width || i + width > count || op === 15) break;
+		if(op === 1)
+		{
+			if(!inside || n >= 4096) break;
+			var j = n++ * 9;
+			out[j] = data[i+1]; out[j+1] = data[i+2]; out[j+2] = data[i+3];
+			out[j+3] = r; out[j+4] = g; out[j+5] = b; out[j+6] = a;
+			out[j+7] = data[i+4]; out[j+8] = data[i+5];
+		}
+		else if(op === 2)
+		{
+			if(inside) break;
+			inside = true;
+		}
+		else if(op === 3)
+		{
+			if(!inside) break;
+			inside = false;
+			draws++;
+			end = i + width;
+			length = n;
+			n = (n + 3) & ~3;
+		}
+		else if(op === 4 || op === 5)
+		{
+			r = data[i+1]; g = data[i+2]; b = data[i+3]; a = op === 4 ? data[i+4] : 1;
+		}
+		i += width;
+	}
+	sharedUpload.first = 0;
+	sharedUpload.length = length;
+	sharedUpload.end = draws >= 2 && length ? end : start;
+	return sharedUpload.end;
+}
 function Java_org_lwjgl_opengl_GL11_nglSubmitCommands(lib, data, count)
 {
 	if(curList || !(data instanceof Float64Array) || !Number.isInteger(count) ||
 		count <= 0 || count > 8192 || count > data.length)
 		throw new Error("Invalid LWJGL command batch");
 	var vertices = 0, commands = 0, width;
+	var canGroup = typeof window !== "undefined" && window.__LWJGL_SHARED_UPLOAD__ !== false &&
+		immediateInterleavedEnabled && !compatDrawDiagnosticsEnabled && !detailedDrawTelemetryEnabled && !strictWebGLValidation;
+	var end = 0;
 	for(var i = 0; i < count; i += width)
 	{
 		var op = data[i];
@@ -3328,12 +3383,24 @@ function Java_org_lwjgl_opengl_GL11_nglSubmitCommands(lib, data, count)
 		switch(op)
 		{
 		case 1:
-			appendImmediateVertex(data[i + 1], data[i + 2], data[i + 3], data[i + 4], data[i + 5]);
+			if(i < end)
+			{
+				immediateModeData.interleavedPos += 9;
+				immediateModeData.currentTexCoord[0] = data[i + 4];
+				immediateModeData.currentTexCoord[1] = data[i + 5];
+			}
+			else appendImmediateVertex(data[i + 1], data[i + 2], data[i + 3], data[i + 4], data[i + 5]);
 			vertexBatchCurrentVertices++;
 			vertices++;
 			break;
-		case 2: Java_org_lwjgl_opengl_GL11_nglBegin(lib, data[i + 1], 0); break;
-		case 3: Java_org_lwjgl_opengl_GL11_nglEnd(lib, 0); break;
+		case 2:
+			if(canGroup && i >= end && !immediateBeginActive) end = prepareSharedUpload(data, i, count);
+			Java_org_lwjgl_opengl_GL11_nglBegin(lib, data[i + 1], 0);
+			break;
+		case 3:
+			if(i < end) Java_org_lwjgl_opengl_GL11_nglEnd(lib, 0, sharedUpload);
+			else Java_org_lwjgl_opengl_GL11_nglEnd(lib, 0);
+			break;
 		case 4: Java_org_lwjgl_opengl_GL11_nglColor4f(lib, data[i + 1], data[i + 2], data[i + 3], data[i + 4], 0); break;
 		case 5: Java_org_lwjgl_opengl_GL11_nglColor3f(lib, data[i + 1], data[i + 2], data[i + 3], 0); break;
 		case 6: Java_org_lwjgl_opengl_GL11_nglEnable(lib, data[i + 1], 0); break;
@@ -3524,17 +3591,23 @@ function Java_org_lwjgl_opengl_GL11_nglVertex3f(lib, x, y, z, funcPtr)
 	appendImmediateVertex(x, y, z, texS, texT);
 }
 
-function uploadImmediateInterleaved(vertexCount)
+function uploadImmediateInterleaved(vertexCount, group)
 {
-	var floatCount = vertexCount * 9;
-	var data = immediateModeData.interleavedBuf;
+	var floatCount = (group ? group.length : vertexCount) * 9;
+	var data = group ? group.data : immediateModeData.interleavedBuf;
 	var stride = 9 * 4;
-	glCtx.bindBuffer(glCtx.ARRAY_BUFFER, vertexBuffer);
+	if(!group || !group.first) glCtx.bindBuffer(glCtx.ARRAY_BUFFER, vertexBuffer);
 	// Immediate data is consumed once, then replaced. Use the WebGL2 range
 	// overload to avoid allocating a subarray per draw. A zero length means
 	// "to the end" in that overload, so explicitly allocate an empty store.
-	if(floatCount === 0) glCtx.bufferData(glCtx.ARRAY_BUFFER, 0, glCtx.STREAM_DRAW);
-	else glCtx.bufferData(glCtx.ARRAY_BUFFER, data, glCtx.STREAM_DRAW, 0, floatCount);
+	if(typeof window !== "undefined" && window.__testStatic)
+		glCtx.bufferData(glCtx.ARRAY_BUFFER, data.subarray(0, floatCount), glCtx.STATIC_DRAW);
+	else if(!group || !group.first)
+	{
+		if(floatCount === 0) glCtx.bufferData(glCtx.ARRAY_BUFFER, 0, glCtx.STREAM_DRAW);
+		else glCtx.bufferData(glCtx.ARRAY_BUFFER, data, glCtx.STREAM_DRAW, 0, floatCount);
+		if(group) groupStats.uploads++;
+	}
 	if(immediatePointerLayoutDirty)
 	{
 		glCtx.vertexAttribPointer(vertexPosition, 3, glCtx.FLOAT, false, stride, 0);
@@ -3561,7 +3634,7 @@ function uploadImmediateInterleaved(vertexCount)
 		presentationStats.immediateInterleavedBytes += floatCount * 4;
 	}
 }
-function Java_org_lwjgl_opengl_GL11_nglEnd(lib, funcPtr)
+function Java_org_lwjgl_opengl_GL11_nglEnd(lib, funcPtr, group)
 {
 	if(curList)
 		return pushInList(curList, arguments, Java_org_lwjgl_opengl_GL11_nglEnd);
@@ -3570,7 +3643,7 @@ function Java_org_lwjgl_opengl_GL11_nglEnd(lib, funcPtr)
 	compatRecordImmediateDraw(immediateModeData.mode, vertexCount);
 	if(immediateInterleavedEnabled)
 	{
-		uploadImmediateInterleaved(vertexCount);
+		uploadImmediateInterleaved(vertexCount, group);
 	}
 	else
 	{
@@ -3586,7 +3659,13 @@ function Java_org_lwjgl_opengl_GL11_nglEnd(lib, funcPtr)
 		}
 	}
 	// NOTE: We count vertices
-	drawArraysImpl(immediateModeData.mode, 0, vertexCount);
+	drawArraysImpl(immediateModeData.mode, 0, vertexCount, group && group.first);
+	if(group)
+	{
+		groupStats.draws++;
+		groupStats.vertices += vertexCount;
+		group.first += (vertexCount + 3) & ~3;
+	}
 	if(typeof vertexBatchStats !== "undefined")
 	{
 		vertexBatchStats.batchVertices += vertexBatchCurrentVertices;
