@@ -142,8 +142,9 @@ def main() -> int:
     require(push_matrix, "ensureCurMatrixStack();", "matrix push stack guard")
     require(pop_matrix, "if(stack.length <= 1)", "matrix pop underflow guard")
     require(pop_matrix, "markCurMatrixUniformDirty();", "matrix pop invalidation")
+    require(draw_arrays, "ensureQuadIndexCapacity(first + count);", "indexed quad range")
     require(draw_arrays, "if(quadCount <= 1)", "single-quad fast path")
-    require(draw_arrays, "glCtx.drawElements(glCtx.TRIANGLES, quadCount * 6, glCtx.UNSIGNED_INT, 0);", "batched GL_QUADS draw")
+    require(draw_arrays, "glCtx.drawElements(glCtx.TRIANGLES, quadCount * 6, glCtx.UNSIGNED_INT, first * 6);", "batched GL_QUADS draw offset")
     require(draw_arrays, "presentationStats.quadDrawCallsSaved += quadCount - 1", "quad draw-call savings telemetry")
     reject(draw_arrays, "for(var i=0;i<count;i+=4)", "old per-quad WebGL draw loop")
 

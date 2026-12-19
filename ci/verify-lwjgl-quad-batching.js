@@ -115,6 +115,7 @@ expect(matrixUploads[2][1] === texMatrixLocation && matrixUploads[2][3] === text
 let draws = calls.filter(call => call[0] === 'drawElements');
 expect(draws.length === 1, `two quads should use one indexed draw, got ${draws.length}`);
 expect(draws[0][2] === 12, `two quads should emit 12 indices, got ${draws[0][2]}`);
+expect(draws[0][4] === 0, 'unshared quads must start at offset zero');
 const expected = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
 expect(uploadedIndices && expected.every((value, index) => uploadedIndices[index] === value),
   `unexpected quad index prefix: ${uploadedIndices && uploadedIndices.slice(0, 12)}`);
@@ -154,5 +155,15 @@ expect(calls.some(call => call[0] === 'drawArrays' && call[1] === glCtx.TRIANGLE
 let nonzeroRejected = false;
 try { context.drawArraysImpl(7, 4, 4); } catch (_) { nonzeroRejected = true; }
 expect(nonzeroRejected, 'nonzero first must retain the existing client-array assertion');
+
+// The internal base is a vertex offset. Each quad occupies six uint32
+// indices, so the second quad starts 24 bytes into the element buffer.
+context.drawArraysImpl(7, 0, 8, 4);
+const shared = calls.filter(c => c[0] === 'drawElements').at(-1);
+expect(shared[2] === 12 && shared[4] === 24, 'incorrect quad byte offset');
+context.drawArraysImpl(7, 0, 4, 12);
+expect(calls.filter(c => c[0] === 'drawArrays').at(-1)[2] === 12, 'single-quad base');
+context.drawArraysImpl(7, 0, 8, 256);
+expect(uploadedIndices.length >= 264/4*6 && uploadedIndices[256/4*6] === 256, 'base must participate in capacity check');
 
 console.log(`verify-lwjgl-quad-batching: OK batches=${context.presentationStats.quadBatches} quads=${context.presentationStats.quadQuads} saved=${context.presentationStats.quadDrawCallsSaved}`);
